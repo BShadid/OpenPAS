@@ -23,6 +23,8 @@ VALUE_FIELDS = (
     "contract_year",
     "account_value",
     "protected_income_value",
+    "market_value_adjustment",
+    "minimum_guaranteed_value",
     "surrender_value",
     "free_withdrawal_remaining",
     "locked_payout_rate",

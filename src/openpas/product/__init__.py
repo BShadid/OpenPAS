@@ -2,6 +2,8 @@
 
 from openpas.product.loader import load_product
 from openpas.product.model import (
+    MinimumValueTerms,
+    MvaTerms,
     PayoutBand,
     ProductVersion,
     RateDeclaration,
@@ -10,6 +12,8 @@ from openpas.product.model import (
 )
 
 __all__ = [
+    "MinimumValueTerms",
+    "MvaTerms",
     "PayoutBand",
     "ProductVersion",
     "RateDeclaration",
