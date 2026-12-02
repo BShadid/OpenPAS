@@ -124,3 +124,9 @@ details > summary { cursor: pointer; color: var(--accent); margin-top: 10px; }
 .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .kinds .card { margin: 0; }
 @media (max-width: 760px) { .kinds { grid-template-columns: 1fr; } }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.compare > div { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.compare .side-new { border-color: var(--logic); background: var(--logic-soft); }
+.compare p { margin: 4px 0; }
+.formula h3 { margin: 14px 0 6px; }
+@media (max-width: 760px) { .compare { grid-template-columns: 1fr; } }

@@ -25,6 +25,7 @@ from openpas.gui.present import (
     STATUS_LABELS,
     change,
     format_value,
+    logic_changes,
     nice_date,
     setting_changes,
     value_label,
@@ -101,6 +102,8 @@ class Report:
     file_diffs: dict[str, list[str]] = field(default_factory=dict)
     # Setting changes by section and form label: section, setting, before, after.
     settings: list[dict[str, str]] = field(default_factory=list)
+    # Formula changes: a different registered module chosen somewhere.
+    logic: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def has_changes(self) -> bool:
@@ -269,6 +272,7 @@ def validate(ws: Workspace, draft: Draft) -> Report:
     before = {n: tomllib.loads((base_info.path / n).read_text()) for n in PRODUCT_FILES}
     after = {n: draft.data(n) for n in PRODUCT_FILES}
     report.settings = [asdict(c) for c in setting_changes(before, after)]
+    report.logic = [asdict(c) for c in logic_changes(before["product.toml"], after["product.toml"])]
     product, error = try_load(draft.path)
     if product is None:
         report.load_error = error
@@ -326,6 +330,13 @@ def markdown(report: Report, author: str = "", note: str = "") -> str:
             )
     else:
         lines.append("No settings changed.")
+    if report.logic:
+        lines += ["", "## Formula changes", ""]
+        for lc in report.logic:
+            lines += [
+                f"* {lc['where']}: {lc['before'] or 'none'} ({lc['before_summary']}) "
+                f"-> {lc['after'] or 'none'} ({lc['after_summary']})"
+            ]
     if report.warnings:
         lines += ["", "## Warnings", "", *[f"* {w}" for w in report.warnings]]
     lines += ["", "## Effect on the test policies", ""]

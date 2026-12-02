@@ -8,7 +8,8 @@ setting changes by their form labels rather than as a TOML diff.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import difflib
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -100,7 +101,10 @@ def change(key: str, before: str, after: str) -> str:
     text = f"{'+' if diff > 0 else ''}{money(diff)}"
     if a != 0:
         pct = (diff / abs(a) * 100).quantize(Decimal("0.01"))
-        text += f" ({'+' if pct > 0 else ''}{pct}%)"
+        if pct == 0 and diff != 0:
+            text += f" ({'+' if diff > 0 else '-'}<0.01%)"
+        else:
+            text += f" ({'+' if pct > 0 else ''}{pct}%)"
     return text
 
 
@@ -239,4 +243,79 @@ def setting_changes(
                 out.append(
                     SettingChange(s.title, f"{label} (removed)", _row_summary(fields, row), "-")
                 )
+    return out
+
+
+# ------------------------------------------------------------- logic changes
+
+
+@dataclass
+class LogicChange:
+    """A product that switches which registered module (formula) it uses."""
+
+    where: str  # e.g. "Strategy FIXED: crediting method"
+    kind: str  # catalog kind label
+    before: str  # module name, "" when there was none
+    after: str
+    before_summary: str = ""
+    after_summary: str = ""
+    before_doc: str = ""
+    after_doc: str = ""
+    code_diff: list[str] = field(default_factory=list)
+
+
+def _module_pairs(before: dict[str, Any], after: dict[str, Any]) -> list[tuple[str, str, str, str]]:
+    """(where, kind, old module, new module) for every module choice that differs."""
+    out = []
+    old_s = {str(s.get("id")): str(s.get("method", "")) for s in before.get("strategies", [])}
+    new_s = {str(s.get("id")): str(s.get("method", "")) for s in after.get("strategies", [])}
+    for sid in list(dict.fromkeys([*old_s, *new_s])):
+        if old_s.get(sid, "") != new_s.get(sid, ""):
+            out.append(
+                (
+                    f"Strategy {sid}: crediting method",
+                    "crediting",
+                    old_s.get(sid, ""),
+                    new_s.get(sid, ""),
+                )
+            )
+    old_r = str(before.get("rider", {}).get("module", ""))
+    new_r = str(after.get("rider", {}).get("module", ""))
+    if old_r != new_r:
+        out.append(("Income rider: rider module", "rider", old_r, new_r))
+
+    def mva(data: dict[str, Any]) -> str:
+        t = data.get("mva")
+        return str(t.get("module", "")) if t and t.get("enabled", False) else ""
+
+    if mva(before) != mva(after):
+        out.append(("Market Value Adjustment: MVA module", "mva", mva(before), mva(after)))
+    return out
+
+
+def logic_changes(before: dict[str, Any], after: dict[str, Any]) -> list[LogicChange]:
+    """Formula changes between two product.toml documents (plain data)."""
+    out = []
+    for where, kind, old, new in _module_pairs(before, after):
+        a, b = catalog.find(old) if old else None, catalog.find(new) if new else None
+        old_code = a.source_code().splitlines() if a else []
+        new_code = b.source_code().splitlines() if b else []
+        diff = list(
+            difflib.unified_diff(
+                old_code, new_code, old or "(none)", new or "(none)", lineterm="", n=2
+            )
+        )
+        out.append(
+            LogicChange(
+                where=where,
+                kind=catalog.KINDS.get(kind, kind),
+                before=old,
+                after=new,
+                before_summary=a.summary if a else ("Not used" if not old else "Not registered"),
+                after_summary=b.summary if b else ("Not used" if not new else "Not registered"),
+                before_doc=a.doc if a else "",
+                after_doc=b.doc if b else "",
+                code_diff=diff,
+            )
+        )
     return out

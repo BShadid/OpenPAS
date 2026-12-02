@@ -15,7 +15,7 @@
 
 {% set affected = report.changed_cases | length %}
 <div class="tiles">
-  <div class="tile"><span class="big">{{ report.settings | length }}</span><span>setting{{ "s" if report.settings | length != 1 }} changed</span></div>
+  <div class="tile"><span class="big">{{ report.settings | length }}</span><span>setting{{ "s" if report.settings | length != 1 }} changed{% if report.logic %}, including {{ report.logic | length }} formula{{ "s" if report.logic | length != 1 }}{% endif %}</span></div>
   <div class="tile"><span class="big">{{ affected }} of {{ report.cases | length }}</span><span>test policies get different results</span></div>
   <div class="tile {{ 'good' if report.ok and current else 'bad' }}"><span class="big">{{ "Yes" if report.ok and current else "No" }}</span><span>ready to publish</span></div>
 </div>
@@ -44,6 +44,21 @@
   </details>
   {% endif %}
 </section>
+
+{% if report.logic %}
+<section class="card formula">
+  <h2>Formula changes <span class="tag logic">logic</span></h2>
+  <p class="muted">Your draft switches to a different calculation module. Formulas are Python code that is reviewed and tested in the repository; here you choose which version of a formula this product uses. Policies already issued keep the formula of their version.</p>
+  {% for lc in report.logic %}
+  <h3>{{ lc.where }}</h3>
+  <div class="compare">
+    <div class="side-old"><p class="muted small">{{ old }} uses</p><p><strong>{{ lc.before_summary }}</strong>{% if lc.before %}<br><a href="/modules/{{ lc.before }}"><code>{{ lc.before }}</code></a>{% endif %}</p>{% if lc.before_doc and lc.before_doc != lc.before_summary %}<p class="pre small">{{ lc.before_doc }}</p>{% endif %}</div>
+    <div class="side-new"><p class="muted small">{{ new }} uses</p><p><strong>{{ lc.after_summary }}</strong>{% if lc.after %}<br><a href="/modules/{{ lc.after }}"><code>{{ lc.after }}</code></a>{% endif %}</p>{% if lc.after_doc and lc.after_doc != lc.after_summary %}<p class="pre small">{{ lc.after_doc }}</p>{% endif %}</div>
+  </div>
+  {% if lc.code_diff %}<details><summary>Show the code difference between the two formulas</summary>{{ diff(lc.code_diff) }}</details>{% endif %}
+  {% endfor %}
+</section>
+{% endif %}
 
 <section class="card">
   <h2>2. Effect on the test policies</h2>

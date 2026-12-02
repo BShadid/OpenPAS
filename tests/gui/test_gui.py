@@ -323,3 +323,47 @@ def test_value_formatting() -> None:
     assert change("locked_payout_rate", "0.05", "0.055") == "+50 bp"
     assert change("status", "active", "surrendered") == ""
     assert nice_date("2019-07-15") == "Jul 15, 2019"
+
+
+def test_formula_changes_show_both_modules_and_the_code_difference(
+    monkeypatch: pytest.MonkeyPatch, ws: Workspace
+) -> None:
+    import dataclasses
+
+    from openpas import registry
+    from openpas.engine import crediting
+
+    def monthly_v2(strategy: object, declared: dict, market: object, start: object, end: object):  # type: ignore[no-untyped-def,type-arg]
+        """Declared rate compounded monthly."""
+        return (1 + declared["rate"] / 12) ** 12 - 1
+
+    monkeypatch.setitem(crediting.CREDITING_METHODS, "fixed_declared@2", monthly_v2)
+    spec = dataclasses.replace(
+        registry.MODULES["fixed_declared@1"],
+        name="fixed_declared@2",
+        title="Fixed account, compounded monthly",
+        implementation=monthly_v2,
+    )
+    monkeypatch.setitem(registry.MODULES, "fixed_declared@2", spec)
+
+    draft = ws.create_draft("opas-fia-piv", 2)
+    text = draft.text("product.toml").replace(
+        'method = "fixed_declared@1"', 'method = "fixed_declared@2"'
+    )
+    ws.write_draft_file(draft, "product.toml", text)
+    report = validate(ws, draft)
+    assert report.ok, report.blocking
+    assert len(report.logic) == 1
+    lc = report.logic[0]
+    assert lc["where"] == "Strategy FIXED: crediting method"
+    assert (lc["before"], lc["after"]) == ("fixed_declared@1", "fixed_declared@2")
+    assert lc["after_summary"] == "Fixed account, compounded monthly"
+    assert any("compounded monthly" in line for line in lc["code_diff"])
+    assert report.changed_cases  # the new formula moves results
+
+
+def test_small_changes_are_not_shown_as_zero_percent() -> None:
+    from openpas.gui.present import change
+
+    assert change("account_value", "88183.51", "88124.97") == "-58.54 (-0.07%)"
+    assert change("account_value", "130177.50", "130175.63") == "-1.87 (-<0.01%)"
