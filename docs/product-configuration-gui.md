@@ -23,7 +23,7 @@ Configuration changes are, by default, one of two kinds (owner rule,
 
 | Kind | What it covers | How it works |
 | --- | --- | --- |
-| **Go-forward** | Declared renewal rates: caps and fixed-account rates | *Change rates going forward* adds new rate rows to the versions already in force, effective from a future date. A crediting term uses the rate in effect when it starts, so terms already under way keep their rates. |
+| **Go-forward** | Declared renewal rates (caps and fixed-account rates) and the rider charge | *Change rates going forward* adds new rows to the versions already in force, effective from a future date. A crediting term uses the rate in effect when it starts. A rider charge change applies from each policy's first contract anniversary on or after the effective date (owner decision 2026-12-02), never above the version's `max_charge_annual_rate`; a version without a maximum keeps its charge. |
 | **New business only** | Everything else | A draft published as a new version (below). Only new issues get it; policies already issued keep their version. |
 
 A go-forward change is checked before it is applied. Every effective date
@@ -34,9 +34,7 @@ date moves. Applying the change appends the rows to `rates.toml` (existing rows
 are never edited), records it in `products/<code>/<version>/changes/<id>.toml`
 and `.md`, and updates the expected values and stored ledgers of test policies
 whose later results move, with a comment saying why. By default it applies to
-every version in force that has the strategy. [Guess] Whether other settings,
-such as the rider charge, should be changeable for policies in force is still
-open; today they are new business only.
+every version in force it can apply to.
 
 ## The new-business-only flow
 

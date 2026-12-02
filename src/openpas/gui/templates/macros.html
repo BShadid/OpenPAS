@@ -5,7 +5,7 @@
   <input type="checkbox" name="{{ name }}" {% if value %}checked{% endif %}>
 {% elif f.kind == "choice" %}
   <select name="{{ name }}" {% if error %}aria-invalid="true"{% endif %}>
-    {% if f.optional %}<option value="">(none)</option>{% endif %}
+    {% if f.optional %}<option value="">(none)</option>{% elif not value %}<option value="" selected disabled>Choose...</option>{% endif %}
     {% set opts = choices.get(f.choices, []) %}
     {% if value and value not in opts %}<option value="{{ value }}" selected>{{ value }} (not registered)</option>{% endif %}
     {% for o in opts %}<option value="{{ o }}" {% if o == value %}selected{% endif %}>{{ o }}</option>{% endfor %}

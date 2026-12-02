@@ -10,7 +10,7 @@
 </div>
 
 <div class="tiles">
-  <div class="tile"><span class="big">{{ plan.rows | length }}</span><span>rate{{ "s" if plan.rows | length != 1 }} to add</span></div>
+  <div class="tile"><span class="big">{{ plan.rows | length }}</span><span>change{{ "s" if plan.rows | length != 1 }} to add</span></div>
   <div class="tile"><span class="big">{{ plan.versions | selectattr("rows") | list | length }}</span><span>version{{ "s" if plan.versions | selectattr("rows") | list | length != 1 }} in force affected</span></div>
   <div class="tile {{ 'good' if plan.ok else 'bad' }}"><span class="big">{{ "Yes" if plan.ok else "No" }}</span><span>safe to apply</span></div>
 </div>
@@ -22,18 +22,18 @@
 {% for v in plan.versions %}
 <section class="card">
   <h2>Version {{ v.version }}</h2>
-  {% if not v.rows %}<p class="muted">Not affected: it has none of these strategies.</p>{% else %}
+  {% if not v.rows %}<p class="muted">Not affected: {{ v.skipped | join(", ") or "none of these apply" }}.</p>{% else %}
   {% for w in v.warnings %}<p class="notice warn">{{ w }}</p>{% endfor %}
   <table class="list">
-    <thead><tr><th>Strategy</th><th>Effective from</th><th>Rate before</th><th>New rate</th></tr></thead>
+    <thead><tr><th>What</th><th>Effective from</th><th>Rate before</th><th>New rate</th></tr></thead>
     <tbody>
     {% for r in v.rows %}
-      <tr><td>{{ r.strategy }}</td><td>{{ nice_date(r.effective_from) }}</td><td class="was">{{ v.current.get(r.strategy, "-") }}</td>
-        <td class="now">{% for k, val in r.parameters.items() %}{{ k }} {{ percent_text(val) }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+      <tr><td>{{ r.label }}</td><td>{{ nice_date(r.effective_from) }}{% if r.kind == "rider_charge" %}<br><span class="muted small">from each policy's next anniversary on or after this date</span>{% endif %}</td><td class="was">{{ v.current.get(r.label, "-") }}</td>
+        <td class="now">{% for k, val in r.parameters.items() %}{{ param_text(k, val) }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
     {% endfor %}
     </tbody>
   </table>
-  {% if v.skipped %}<p class="muted small">Skipped here (no such strategy): {{ v.skipped | join(", ") }}</p>{% endif %}
+  {% if v.skipped %}<p class="muted small">Not applied to this version: {{ v.skipped | join(", ") }}</p>{% endif %}
 
   <h3>Effect on the test policies</h3>
   {% if v.cases and not v.retroactive and not v.errors %}

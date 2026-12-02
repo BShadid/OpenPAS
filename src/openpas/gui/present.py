@@ -30,6 +30,7 @@ VALUES: dict[str, tuple[str, str]] = {
     "annual_income": ("Annual income", "money"),
     "income_payment": ("Income payment", "money"),
     "next_income_date": ("Next income date", "date"),
+    "rider_charge_rate": ("Rider charge rate", "rate"),
     "death_claim.piv_available": ("Death claim: PIV available", "text"),
     "death_claim.annuitization_basis": ("Death claim: amount to annuitize", "money"),
     "death_claim.lump_sum": ("Death claim: lump sum", "money"),
@@ -158,6 +159,9 @@ def _row_key(section: schema.Section, row: dict[str, Any], index: int) -> tuple[
             f"rate:{row.get('strategy')}:{row.get('effective_from')}",
             f"{row.get('strategy')} rate from {when}",
         )
+    if section.id == "rider_charges":
+        when = nice_date(str(row.get("effective_from")))
+        return f"charge:{row.get('effective_from')}", f"Rider charge from {when}"
     if section.id == "payout":
         return f"ages:{row.get('min_age')}-{row.get('max_age')}", (
             f"Ages {row.get('min_age')} to {row.get('max_age')}"

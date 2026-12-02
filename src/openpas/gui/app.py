@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import tomllib
 from collections.abc import Awaitable, Callable
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,7 @@ def create_app(settings: Settings) -> FastAPI:
         change=present.change,
         nice_date=present.nice_date,
         percent_text=goforward.percent_text,
+        param_text=goforward.param_text,
     )
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
@@ -359,12 +361,34 @@ def create_app(settings: Settings) -> FastAPI:
                             "version": v.version,
                             "strategy": st["id"],
                             "from": present.nice_date(latest["effective_from"].isoformat()),
-                            "values": ", ".join(
+                            "rate": ", ".join(
                                 f"{k} {present.percent(Decimal(str(val)))}"
                                 for k, val in latest["parameters"].items()
                             ),
                         }
                     )
+            charges = tomllib.loads((v.path / "rates.toml").read_text()).get("rider_charge", [])
+            rider = data.get("rider", {})
+            if charges:
+                latest_c = max(charges, key=lambda r: r["effective_from"])
+                when, rate = latest_c["effective_from"].isoformat(), latest_c["annual_rate"]
+            else:
+                when, rate = "", rider.get("charge_annual_rate")
+            if rate is not None:
+                maximum = rider.get("max_charge_annual_rate")
+                current.append(
+                    {
+                        "version": v.version,
+                        "strategy": "Rider charge",
+                        "from": present.nice_date(when) if when else "issue",
+                        "rate": present.percent(Decimal(str(rate)))
+                        + (
+                            f" (maximum {present.percent(Decimal(str(maximum)))})"
+                            if maximum is not None
+                            else " (fixed: no maximum set)"
+                        ),
+                    }
+                )
         section = schema.SECTIONS_BY_ID["rates"]
         return {
             "product_dir": product_dir,
@@ -384,6 +408,7 @@ def create_app(settings: Settings) -> FastAPI:
             rows=[{f.key: "" for f in ctx["fields"]}],
             chosen=[v.version for v in ctx["versions"]],
             errors={},
+            charge={"effective_from": "", "annual_rate": ""},
         )
         return page(request, "rate_change_form.html", ctx)
 
@@ -396,9 +421,31 @@ def create_app(settings: Settings) -> FastAPI:
             section, ctx["fields"], lambda n: list(form.getlist(n)), ctx["choices"]
         )
         chosen = [int(str(v)) for v in form.getlist("versions") if str(v).isdigit()]
-        if errors or not parsed:
-            ctx.update(rows=shown.rows or [{f.key: "" for f in ctx["fields"]}], chosen=chosen)
-            ctx["errors"] = errors or {"_rows": "Add at least one rate."}
+        charge = {
+            "effective_from": str(form.get("charge_effective_from") or "").strip(),
+            "annual_rate": str(form.get("charge_annual_rate") or "").strip(),
+        }
+        charge_row = None
+        if any(charge.values()):
+            try:
+                if not Decimal(charge["annual_rate"]).is_finite():
+                    raise ValueError
+                date.fromisoformat(charge["effective_from"])
+                charge_row = goforward.RateRow(
+                    strategy="",
+                    effective_from=charge["effective_from"],
+                    parameters={"annual_rate": charge["annual_rate"]},
+                    kind=goforward.RIDER_CHARGE,
+                )
+            except (ArithmeticError, ValueError):
+                errors["charge"] = "Give a date and a charge such as 0.0085."
+        if errors or not (parsed or charge_row):
+            ctx.update(
+                rows=shown.rows or [{f.key: "" for f in ctx["fields"]}],
+                chosen=chosen,
+                charge=charge,
+            )
+            ctx["errors"] = errors or {"_rows": "Add at least one rate or a rider charge."}
             return page(request, "rate_change_form.html", ctx, status_code=400)
         rows = [
             goforward.RateRow(
@@ -410,9 +457,11 @@ def create_app(settings: Settings) -> FastAPI:
                     if k.startswith("parameters.") and v is not None
                 },
             )
-            for r in parsed
+            for r in parsed or []
             if isinstance(r, dict)
         ]
+        if charge_row is not None:
+            rows.append(charge_row)
         plan = goforward.check(ws, product_dir, chosen, rows)
         goforward.save(ws, plan)
         return RedirectResponse(f"/rate-changes/{plan.id}", status_code=303)

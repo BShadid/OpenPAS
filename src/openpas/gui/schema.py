@@ -158,6 +158,19 @@ SECTIONS: tuple[Section, ...] = (
         "Fill in the parameters the strategy's crediting method needs.",
     ),
     Section(
+        "rider_charges",
+        "Rider charge changes",
+        "rates",
+        ("rider_charge",),
+        "rows",
+        (
+            Field("effective_from", "Effective from", "date"),
+            _dec("annual_rate", "Charge a year"),
+        ),
+        help="A changed charge applies to each policy from its first contract anniversary on "
+        "or after the effective date, up to the guaranteed maximum in the rider section.",
+    ),
+    Section(
         "rider",
         "Income rider",
         "product",
@@ -167,7 +180,15 @@ SECTIONS: tuple[Section, ...] = (
             Field("module", "Rider module", "choice", choices="rider"),
             _dec("piv_bonus", "PIV bonus", "PIV at issue = premium x (1 + bonus)."),
             _dec("piv_credit_multiplier", "PIV credit multiplier", "PIV rate = AV rate x this."),
-            _dec("charge_annual_rate", "Rider charge a year", "Taken monthly from the AV."),
+            _dec(
+                "charge_annual_rate", "Rider charge a year", "At issue; taken monthly from the AV."
+            ),
+            _dec(
+                "max_charge_annual_rate",
+                "Maximum rider charge a year",
+                "Guaranteed maximum. Leave blank if the charge can never change.",
+                optional=True,
+            ),
             Field("min_election_age", "Income from age", "int", "On or after this birthday."),
             Field("max_election_age", "Income before age", "int", "Before this birthday."),
             Field("death_piv_wait_years", "Years before PIV on death", "int"),
@@ -405,15 +426,17 @@ def parse_form(
     for i in form("_row"):
         shown_row: dict[str, Any] = {}
         parsed_row: dict[str, Any] = {}
+        row_errors = FormErrors()
         for f in fields:
             name = f"{i}.{f.key}"
             raw = (form(name) or [""])[0]
             if f.kind == "bool":
                 raw = "on" if "on" in form(name) else ""
             shown_row[f.key] = (raw == "on") if f.kind == "bool" else raw
-            parsed_row[f.key] = _parse(f, raw, name, errors, choices)
+            parsed_row[f.key] = _parse(f, raw, name, row_errors, choices)
         if all(v in ("", False) for v in shown_row.values()):
             continue  # a blank row the user added and left empty
+        errors.update(row_errors)
         rows_shown.append(shown_row)
         rows_parsed.append(parsed_row["rate"] if section.kind == "list" else parsed_row)
     if section.kind == "list" and not rows_parsed:
@@ -503,8 +526,12 @@ def apply(
         return True
 
     new_rows = [_row_table(r, fields) for r in parsed]
-    if old_value == [t.unwrap() for t in new_rows]:
+    if old_value == [t.unwrap() for t in new_rows] or (not new_rows and not old_value):
         return False
+    if not new_rows:  # every row removed: drop the key rather than write an empty list
+        parent = _table_at(doc, section.path[:-1], create=False) if section.path[:-1] else doc
+        del parent[section.path[-1]]
+        return True
     aot = AoT(new_rows)
     if new_rows:
         new_rows[-1].add(tomlkit.nl())

@@ -42,6 +42,7 @@ def _rider_form(**changes: str) -> dict[str, str | list[str]]:
         "piv_bonus": "0.20",
         "piv_credit_multiplier": "2.0",
         "charge_annual_rate": "0.007",
+        "max_charge_annual_rate": "0.015",
         "min_election_age": "50",
         "max_election_age": "90",
         "death_piv_wait_years": "5",
@@ -78,6 +79,7 @@ def test_edit_keeps_comments_and_leaves_published_version_alone(
     assert 'piv_bonus = "0.25"' in text and "[Changed in draft]" in text
     # Untouched lines keep their notes; the frequency order is not a change.
     assert "[Confirmed] PIV rate = AV rate x 2.0" in text
+    assert 'max_charge_annual_rate = "0.015"' in text  # kept when the rider form is saved
     assert text.count("[Changed in draft]") == 1
     assert str(load_product(draft.path).rider.piv_bonus) == "0.25"
     assert _tree_hash(v2) == before

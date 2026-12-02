@@ -4,7 +4,7 @@
 {% block crumbs %}<p class="crumbs"><a href="/">Products</a> / {{ code }} / change rates going forward</p>{% endblock %}
 {% block content %}
 <h1>Change rates going forward <span class="tag goforward">go-forward</span></h1>
-<p class="lead">New declared rates for policies already in force and for new business. A rate applies to crediting terms that start on or after its effective date, so terms already under way keep their rates. Existing rate rows are never changed.</p>
+<p class="lead">New declared rates and rider charges for policies already in force and for new business. A rate applies to crediting terms that start on or after its effective date; a rider charge applies from each policy's next contract anniversary on or after it. Nothing already under way changes, and existing rows are never edited.</p>
 {% if errors._rows %}<p class="notice bad">{{ errors._rows }}</p>{% elif errors %}<p class="notice bad">Fix the marked fields.</p>{% endif %}
 
 <form method="post">
@@ -36,8 +36,18 @@
 </section>
 
 <section class="card">
-  <h2>2. Versions it applies to</h2>
-  <p class="muted">By default a go-forward rate applies to every version in force that has the strategy.</p>
+  <h2>2. Rider charge (optional)</h2>
+  <p class="muted">Only versions with a guaranteed maximum charge can change it, and never above that maximum.</p>
+  <div class="row">
+    <label class="inline">Effective from <input type="date" name="charge_effective_from" value="{{ charge.effective_from }}" {% if errors.charge %}aria-invalid="true"{% endif %}></label>
+    <label class="inline">Charge a year <input type="text" class="num" name="charge_annual_rate" value="{{ charge.annual_rate }}" placeholder="0.0085" {% if errors.charge %}aria-invalid="true"{% endif %}></label>
+  </div>
+  {% if errors.charge %}<p class="err">{{ errors.charge }}</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>3. Versions it applies to</h2>
+  <p class="muted">By default a go-forward change applies to every version in force it can apply to.</p>
   {% for v in versions %}
     <label class="inline"><input type="checkbox" name="versions" value="{{ v.version }}" {% if v.version in chosen %}checked{% endif %}> Version {{ v.version }}</label>
   {% endfor %}
@@ -46,10 +56,10 @@
 <div class="actions"><button class="btn primary">Check the effect</button> <a class="btn ghost" href="/">Cancel</a></div>
 </form>
 
-<details class="card"><summary>Latest declared rates now</summary>
+<details class="card"><summary>Latest declared rates and rider charges now</summary>
   <table class="list compact">
-    <thead><tr><th>Version</th><th>Strategy</th><th>Effective from</th><th>Rate</th></tr></thead>
-    <tbody>{% for c in current %}<tr><td>{{ c.version }}</td><td>{{ c.strategy }}</td><td>{{ c.from }}</td><td>{{ c.values }}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th>Version</th><th>What</th><th>Effective from</th><th>Rate</th></tr></thead>
+    <tbody>{% for c in current %}<tr><td>{{ c.version }}</td><td>{{ c.strategy }}</td><td>{{ c.from }}</td><td>{{ c.rate }}</td></tr>{% endfor %}</tbody>
   </table>
 </details>
 {% endblock %}

@@ -48,16 +48,33 @@ from openpas.gui.present import change, format_value, nice_date, percent, value_
 from openpas.gui.workspace import SAFE_NAME, Workspace, WorkspaceError, try_load
 from openpas.reference import LEDGER_HORIZON, ledger_csv, observed
 
+RIDER_CHARGE = "rider_charge"
+
 
 @dataclass
 class RateRow:
+    """A declared rate for a strategy (kind "rate"), or a rider charge change
+    (kind "rider_charge", parameters {"annual_rate": ...}, no strategy)."""
+
     strategy: str
     effective_from: str  # ISO date
     parameters: dict[str, str]
+    kind: str = "rate"
+
+    @property
+    def label(self) -> str:
+        return "Rider charge" if self.kind == RIDER_CHARGE else self.strategy
 
     def describe(self) -> str:
-        values = ", ".join(f"{k} {percent_text(v)}" for k, v in self.parameters.items())
-        return f"{self.strategy} from {nice_date(self.effective_from)}: {values}"
+        values = ", ".join(param_text(k, v) for k, v in self.parameters.items())
+        return f"{self.label} from {nice_date(self.effective_from)}: {values}"
+
+
+PARAM_LABELS = {"annual_rate": "charge"}
+
+
+def param_text(name: str, value: str) -> str:
+    return f"{PARAM_LABELS.get(name, name)} {percent_text(value)}"
 
 
 def percent_text(value: str) -> str:
@@ -151,6 +168,14 @@ def _rows_toml(rows: list[RateRow], heading: str) -> str:
     """The rows as TOML text to append to rates.toml."""
     lines = ["", f"# {heading}"]
     for r in rows:
+        if r.kind == RIDER_CHARGE:
+            lines += [
+                "[[rider_charge]]",
+                f"effective_from = {r.effective_from}",
+                f'annual_rate = "{r.parameters["annual_rate"]}"',
+                "",
+            ]
+            continue
         params = ", ".join(f'{k} = "{v}"' for k, v in r.parameters.items())
         lines += [
             "[[rate]]",
@@ -162,9 +187,16 @@ def _rows_toml(rows: list[RateRow], heading: str) -> str:
     return "\n".join(lines)
 
 
-def _current_rates(data: dict[str, Any], on: str) -> dict[str, str]:
-    """The declared rate in effect just before ``on``, per strategy, for display."""
+def _current_rates(data: dict[str, Any], on: str, product: dict[str, Any]) -> dict[str, str]:
+    """The rate in effect just before ``on``, per strategy (and "Rider charge"),
+    for display."""
     out: dict[str, str] = {}
+    charges = [r for r in data.get(RIDER_CHARGE, []) if r["effective_from"].isoformat() < on]
+    if charges:
+        latest_charge = max(charges, key=lambda r: r["effective_from"])
+        out["Rider charge"] = param_text("annual_rate", str(latest_charge["annual_rate"]))
+    elif "charge_annual_rate" in product.get("rider", {}):
+        out["Rider charge"] = param_text("annual_rate", str(product["rider"]["charge_annual_rate"]))
     for strategy in {str(r["strategy"]) for r in data.get("rate", [])}:
         earlier = [
             r
@@ -174,7 +206,7 @@ def _current_rates(data: dict[str, Any], on: str) -> dict[str, str]:
         if earlier:
             latest = max(earlier, key=lambda r: r["effective_from"])
             out[strategy] = ", ".join(
-                f"{k} {percent_text(str(v))}" for k, v in latest["parameters"].items()
+                param_text(k, str(v)) for k, v in latest["parameters"].items()
             )
     return out
 
@@ -202,11 +234,11 @@ def check(
     for r in rows:
         if r.effective_from <= today.isoformat():
             plan.errors.append(
-                f"{r.strategy} from {nice_date(r.effective_from)}: the effective date must be "
+                f"{r.label} from {nice_date(r.effective_from)}: the effective date must be "
                 f"after today ({nice_date(today.isoformat())}), so no term that has already "
                 "started is affected."
             )
-    keys = [(r.strategy, r.effective_from) for r in rows]
+    keys = [(r.kind, r.strategy, r.effective_from) for r in rows]
     if len(keys) != len(set(keys)):
         plan.errors.append("Two rows have the same strategy and effective date.")
     market = ws.market()
@@ -217,6 +249,12 @@ def check(
         strategies = {str(s["id"]): str(s["method"]) for s in data.get("strategies", [])}
         vp = VersionPlan(version=number, rates_digest=_digest(rates_path))
         for r in rows:
+            if r.kind == RIDER_CHARGE:
+                if "max_charge_annual_rate" not in data.get("rider", {}):
+                    vp.skipped.append("Rider charge (this version has no maximum charge)")
+                else:
+                    vp.rows.append(r)
+                continue
             if r.strategy not in strategies:
                 vp.skipped.append(r.strategy)
                 continue
@@ -231,7 +269,7 @@ def check(
         plan.versions.append(vp)
         if not vp.rows or vp.errors:
             continue
-        vp.current = _current_rates(tomllib.loads(rates_path.read_text()), vp.earliest)
+        vp.current = _current_rates(tomllib.loads(rates_path.read_text()), vp.earliest, data)
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copyfile(info.path / "product.toml", Path(tmp) / "product.toml")
             (Path(tmp) / "rates.toml").write_text(
@@ -254,7 +292,8 @@ def check(
             )
     for r in rows:
         if versions and not any(r in vp.rows for vp in plan.versions):
-            plan.errors.append(f"None of the chosen versions has a strategy {r.strategy}.")
+            what = "a maximum rider charge" if r.kind == RIDER_CHARGE else f"strategy {r.strategy}"
+            plan.errors.append(f"None of the chosen versions has {what}.")
     return plan
 
 
@@ -323,8 +362,10 @@ def apply(
         expected = tomllib.loads(rates.read_text())
         text = rates.read_text().rstrip("\n") + "\n" + _rows_toml(vp.rows, heading)
         new_data = tomllib.loads(text)
-        if new_data["rate"][: len(expected.get("rate", []))] != expected.get("rate", []):
-            raise WorkspaceError("Existing rate rows would change; nothing was applied.")
+        for key in ("rate", RIDER_CHARGE):
+            old_rows = expected.get(key, [])
+            if new_data.get(key, [])[: len(old_rows)] != old_rows:
+                raise WorkspaceError("Existing rate rows would change; nothing was applied.")
         rates.write_text(text)
         result.files.append(rates)
 
@@ -393,14 +434,14 @@ def markdown(plan: RateChangePlan, vp: VersionPlan, author: str, note: str) -> s
         "",
         "## Rates added",
         "",
-        "| Strategy | Effective from | New rate | Rate before |",
+        "| What | Effective from | New rate | Rate before |",
         "| --- | --- | --- | --- |",
     ]
     for r in vp.rows:
-        values = ", ".join(f"{k} {percent_text(v)}" for k, v in r.parameters.items())
+        values = ", ".join(param_text(k, v) for k, v in r.parameters.items())
         lines.append(
-            f"| {r.strategy} | {nice_date(r.effective_from)} | {values} "
-            f"| {vp.current.get(r.strategy, '-')} |"
+            f"| {r.label} | {nice_date(r.effective_from)} | {values} "
+            f"| {vp.current.get(r.label, '-')} |"
         )
     lines += [
         "",

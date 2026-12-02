@@ -122,3 +122,44 @@ def test_apply_refuses_if_rates_changed_since_the_check(ws: Workspace) -> None:
     rates.write_text(rates.read_text() + "\n# edited by hand\n")
     with pytest.raises(WorkspaceError, match="changed since the check"):
         goforward.apply(ws, plan.id, "Tester", "note", today=TODAY)
+
+
+def test_rider_charge_change_through_the_gui(client: TestClient, ws: Workspace) -> None:
+    folder = ws.s.products_dir / "opas-fia-piv"
+    v1_before = (folder / "1" / "rates.toml").read_text()
+    r = client.post(
+        "/products/opas-fia-piv/rates/change",
+        data={
+            "_row": ["0"],
+            "charge_effective_from": "2030-01-01",
+            "charge_annual_rate": "0.0085",
+            "versions": ["1", "2"],
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 303, r.text
+    report = client.get(r.headers["location"])
+    assert "Rider charge" in report.text and "charge 0.85% (0.0085)" in report.text
+    assert "no maximum charge" in report.text  # version 1 can't change its charge
+    r = client.post(
+        f"{r.headers['location']}/apply", data={"author": "Tester", "note": "2030 charge"}
+    )
+    assert r.status_code == 200, r.text
+    assert (folder / "1" / "rates.toml").read_text() == v1_before
+    product = load_product(folder / "2")
+    assert [str(d.annual_rate) for d in product.rider.charge_declarations] == ["0.0085"]
+    _assert_reference_suite_passes(ws)
+
+
+def test_rider_charge_above_the_maximum_is_refused(ws: Workspace) -> None:
+    row = goforward.RateRow("", "2030-01-01", {"annual_rate": "0.02"}, goforward.RIDER_CHARGE)
+    plan = goforward.check(ws, "opas-fia-piv", [2], [row], today=TODAY)
+    assert not plan.ok
+    assert any("guaranteed maximum" in b for b in plan.blocking)
+
+
+def test_rider_charge_needs_a_version_with_a_maximum(ws: Workspace) -> None:
+    row = goforward.RateRow("", "2030-01-01", {"annual_rate": "0.008"}, goforward.RIDER_CHARGE)
+    plan = goforward.check(ws, "opas-fia-piv", [1], [row], today=TODAY)
+    assert not plan.ok
+    assert any("maximum rider charge" in b for b in plan.blocking)

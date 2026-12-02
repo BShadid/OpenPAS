@@ -28,6 +28,7 @@ VALUE_FIELDS = (
     "annual_income",
     "income_payment",
     "next_income_date",
+    "rider_charge_rate",
 )
 CLAIM_FIELDS = ("piv_available", "annuitization_basis", "lump_sum")
 
