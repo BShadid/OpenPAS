@@ -83,6 +83,7 @@ class StepHarness:
         living: list[str] | None = None,
         mva_issue_rate: Num | None = None,
         minimum_value: Num | None = None,
+        rider_charge_rate: Num | None = None,
     ) -> StepHarness:
         """Put the contract straight into a state, skipping issue and replay.
 
@@ -132,6 +133,11 @@ class StepHarness:
                 else anniversary(c.issue_date, contract_year),
                 payments_made=income.payments_made,
             )
+        s.rider_charge_rate = (
+            dec(rider_charge_rate)
+            if rider_charge_rate is not None
+            else p.rider.charge_rate_for_year_starting(term_start)
+        )
         if p.mva is not None:
             s.mva_issue_rate = (
                 dec(mva_issue_rate)

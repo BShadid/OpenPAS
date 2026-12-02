@@ -24,6 +24,7 @@ from openpas.product.model import (
     PayoutBand,
     ProductVersion,
     RateDeclaration,
+    RiderChargeDeclaration,
     RiderTerms,
     StrategyDef,
 )
@@ -113,7 +114,13 @@ def load_product(directory: str | Path) -> ProductVersion:
         payout_bands=bands,
         income_payments_reduce_piv=_flag(rd, "income_payments_reduce_piv", True),
         income_never_decreases=_flag(rd, "income_never_decreases", False),
+        max_charge_annual_rate=_opt_dec(rd, "max_charge_annual_rate", "rider"),
+        charge_declarations=_charge_declarations(rates, rd),
     )
+    if rider.max_charge_annual_rate is not None and (
+        rider.charge_annual_rate > rider.max_charge_annual_rate
+    ):
+        raise ProductFileError("rider.charge_annual_rate is above rider.max_charge_annual_rate")
     _check_bands(rider)
 
     mva = None
@@ -169,6 +176,38 @@ def _flag_in(table: dict[str, Any], key: str, where: str, default: bool) -> bool
     if not isinstance(value, bool):
         raise ProductFileError(f"{where}.{key} must be true or false")
     return value
+
+
+def _charge_declarations(
+    rates: dict[str, Any], rider_table: dict[str, Any]
+) -> tuple[RiderChargeDeclaration, ...]:
+    rows = rates.get("rider_charge", [])
+    if not rows:
+        return ()
+    if "max_charge_annual_rate" not in rider_table:
+        raise ProductFileError(
+            "rates.toml has [[rider_charge]] rows but product.toml [rider] has no "
+            "max_charge_annual_rate, so this product's rider charge cannot change"
+        )
+    maximum = _dec(rider_table, "max_charge_annual_rate", "rider")
+    out = []
+    for i, row in enumerate(rows):
+        where = f"rates.toml rider_charge[{i}]"
+        eff = row.get("effective_from")
+        if not isinstance(eff, date):
+            raise ProductFileError(f"{where}: effective_from must be a TOML date")
+        rate = _dec(row, "annual_rate", where)
+        if rate < 0:
+            raise ProductFileError(f"{where}: annual_rate cannot be negative")
+        if rate > maximum:
+            raise ProductFileError(
+                f"{where}: annual_rate {rate} is above the guaranteed maximum {maximum}"
+            )
+        out.append(RiderChargeDeclaration(eff, rate))
+    dates = [d.effective_from for d in out]
+    if len(dates) != len(set(dates)):
+        raise ProductFileError("rates.toml: two [[rider_charge]] rows share an effective_from")
+    return tuple(sorted(out, key=lambda d: d.effective_from))
 
 
 def _check_guarantees(s: StrategyDef, params: dict[str, Any], where: str) -> None:

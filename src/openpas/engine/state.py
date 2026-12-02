@@ -81,6 +81,7 @@ class State:
     free_remaining: Decimal = ZERO
     income: IncomeState | None = None
     death_claim: DeathClaim | None = None
+    rider_charge_rate: Decimal | None = None  # annual rate for the current contract year
     mva_issue_rate: Decimal | None = None  # reference rate on the issue date
     minimum_value: Decimal | None = None  # minimum guaranteed surrender value
 
