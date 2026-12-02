@@ -103,8 +103,39 @@ Confirmed rules come from the product spec agreed on 2 December 2026.
 * Free amount: 10% of the AV at the start of each contract year, not
   cumulative. Surrender charge applies to the part above the free amount.
   **[Guess / made up]**
-* Surrender charges 10%, 9%, ... 1% over 10 contract years. Made up. No market
-  value adjustment. **[Guess]**
+* Surrender charges 10%, 9%, ... 1% over 10 contract years. Made up. Version 2
+  adds a Market Value Adjustment (below).
+
+### Market Value Adjustment (product version 2)
+
+Added 2 December 2026 at the owner's request. Version 1 has no MVA, and
+contracts issued on version 1 keep their terms.
+
+* Applies to money taken out above the free amount during the surrender charge
+  period: partial withdrawals, full surrenders, and excess withdrawals during
+  income. Not applied to scheduled income payments, death benefits or anything
+  after the surrender period.
+* `factor = ((1 + i) / (1 + j + spread)) ** (months remaining / 12) - 1`,
+  where `i` is the reference rate on the issue date and `j` the rate on the
+  transaction date. MVA = amount above the free amount x factor. Rates up since
+  issue make it negative; rates down make it positive. A common industry form.
+* The reference rate is the made-up `MADEUP_TSY10` series (standing in for a
+  published index such as the 10-year Treasury yield). Spread 0.25%. Made up;
+  the owner accepted these defaults on 2 December 2026.
+* **[Guess]** Months remaining counts whole months only. The MVA applies to
+  excess withdrawals during income too (`applies_to_income_excess`).
+* There is no cap on a positive MVA. Confirmed 2 December 2026.
+* **[Guess]** On a partial withdrawal the charge plus a negative MVA can take at
+  most the whole withdrawal.
+
+### Minimum guaranteed surrender value (product version 2)
+
+* A full surrender never pays less than the minimum value; any shortfall is
+  posted as `MINIMUM_VALUE_TOP_UP`.
+* Minimum value = 87.5% of premium, credited at 1% each anniversary, and
+  reduced dollar for dollar by every withdrawal and income payment. Accepted
+  as the default on 2 December 2026; real terms depend on state nonforfeiture
+  law and need actuarial input.
 
 ### Income
 

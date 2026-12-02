@@ -1,0 +1,76 @@
+title = "MVA when rates have risen: partial withdrawal, then full surrender"
+description = """
+Product version 2. Issued when the made-up reference rate was 2.50%. Rates rise
+over the next year, so money taken out above the free amount gets a negative
+Market Value Adjustment. A withdrawal partly inside the free amount is adjusted
+only on its excess. The full surrender in year 2 is checked against the minimum
+guaranteed surrender value.
+"""
+
+[contract]
+id = "REF-006"
+product = "OPAS-FIA-PIV"
+product_version = 2
+issue_date = 2019-01-15
+premium = "100000.00"
+allocation = { PTP_CAP = "0.5", FIXED = "0.5" }
+covered_lives = [{ id = "A", birth_date = 1957-09-09 }]
+
+[[transactions]]
+id = "W1"
+type = "withdrawal"
+effective_date = 2019-10-15
+amount = "15000.00"
+
+[[transactions]]
+id = "S1"
+type = "full_surrender"
+effective_date = 2020-07-15
+
+[[expected]]
+as_of = 2019-07-15
+note = "surrender value today includes a negative MVA"
+status = "active"
+contract_year = "1"
+account_value = "99650.51"
+protected_income_value = "120000.00"
+market_value_adjustment = "-7898.93"
+minimum_guaranteed_value = "87500.00"
+surrender_value = "87500.00"
+free_withdrawal_remaining = "10000.00"
+
+[[expected]]
+as_of = 2019-10-15
+note = "W1: MVA on the $5,000 above the free amount only"
+status = "active"
+contract_year = "1"
+account_value = "84476.22"
+protected_income_value = "101905.22"
+market_value_adjustment = "-9796.42"
+minimum_guaranteed_value = "72500.00"
+surrender_value = "72500.00"
+free_withdrawal_remaining = "0.00"
+
+[[expected]]
+as_of = 2020-07-14
+note = "day before surrender"
+status = "active"
+contract_year = "2"
+account_value = "87866.50"
+protected_income_value = "111076.69"
+market_value_adjustment = "-11745.17"
+minimum_guaranteed_value = "73225.00"
+surrender_value = "73225.00"
+free_withdrawal_remaining = "8812.33"
+
+[[expected]]
+as_of = 2020-07-15
+note = "full surrender topped up to the minimum value"
+status = "surrendered"
+contract_year = "2"
+account_value = "0.00"
+protected_income_value = "0.00"
+market_value_adjustment = "0.00"
+minimum_guaranteed_value = "0.00"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"

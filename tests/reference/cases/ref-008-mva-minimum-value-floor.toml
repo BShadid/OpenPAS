@@ -1,0 +1,44 @@
+title = "Minimum guaranteed surrender value floor"
+description = """
+Product version 2. A sharp rate rise in the first year plus the 10% year-1
+surrender charge would pay less than the minimum guaranteed surrender value
+(87.5% of premium), so the surrender is topped up to the minimum.
+"""
+
+[contract]
+id = "REF-008"
+product = "OPAS-FIA-PIV"
+product_version = 2
+issue_date = 2019-01-15
+premium = "60000.00"
+allocation = { FIXED = "1" }
+covered_lives = [{ id = "A", birth_date = 1960-12-12 }]
+
+[[transactions]]
+id = "S1"
+type = "full_surrender"
+effective_date = 2019-12-15
+
+[[expected]]
+as_of = 2019-06-15
+note = "values before surrender"
+status = "active"
+contract_year = "1"
+account_value = "59825.20"
+protected_income_value = "72000.00"
+market_value_adjustment = "-4210.85"
+minimum_guaranteed_value = "52500.00"
+surrender_value = "52500.00"
+free_withdrawal_remaining = "6000.00"
+
+[[expected]]
+as_of = 2019-12-15
+note = "surrender pays the minimum guaranteed value"
+status = "surrendered"
+contract_year = "1"
+account_value = "0.00"
+protected_income_value = "0.00"
+market_value_adjustment = "0.00"
+minimum_guaranteed_value = "0.00"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"

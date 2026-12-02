@@ -41,6 +41,13 @@ TOML floats because they cannot hold values like 0.1 exactly.
 | | `income_payments_reduce_piv` | `true`: each scheduled payment cuts the PIV in proportion |
 | | `income_never_decreases` | `true`: anniversary recalculation never lowers income |
 | `[[rider.payout_rates]]` | `min_age`, `max_age`, `single`, `joint` | Payout percentage bands. Must cover every election age with no gaps |
+| `[mva]` (optional) | `enabled` | `true` turns the Market Value Adjustment on |
+| | `module` | `mva_reference_rate@1` |
+| | `reference_rate` | Market data series holding the reference interest rate |
+| | `spread` | Added to the current rate in the formula |
+| | `applies_to_income_excess` | Also adjust excess withdrawals during income |
+| `[minimum_value]` (optional) | `percent_of_premium` | Starting minimum guaranteed surrender value as a share of premium |
+| | `accumulation_rate` | Rate credited to the minimum value each anniversary |
 | `[rounding]` | `money_places`, `mode` | Decimal places for money and a Python `decimal` rounding mode |
 
 ## rates.toml
@@ -57,10 +64,15 @@ term's start date. Index strategies take `cap`; the fixed account takes `rate`.
 
 ## Market data
 
-`market-data/<INDEX>.csv` with columns `date,value`. A lookup uses the value on
-the date, or the latest value up to 7 days before it. The shipped `MADEUP500`
-series is made up (see `tools/make_madeup_index.py`) and has one value on the
-15th of each month, so example contracts are issued on the 15th.
+`market-data/<SERIES>.csv` with columns `date,value`. Interest rate series use
+the same format with the rate as a decimal (`0.0425`). A lookup uses the value
+on the date, or the latest value up to 7 days before it (31 days for the
+monthly made-up rate series).
+
+The shipped `MADEUP500` index (`tools/make_madeup_index.py`) and
+`MADEUP_TSY10` reference rate (`tools/make_madeup_rates.py`) are made up. Both
+have one value on the 15th of each month, so example contracts are issued on
+the 15th.
 
 ## Case files
 

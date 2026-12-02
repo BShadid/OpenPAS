@@ -37,7 +37,7 @@ from openpas.contract import (
     Withdrawal,
 )
 from openpas.dates import add_months, age_last_birthday, anniversary, monthiversary
-from openpas.engine import rider, withdrawals
+from openpas.engine import mva, rider, withdrawals
 from openpas.engine.crediting import crediting_method
 from openpas.engine.state import (
     DeathClaim,
@@ -46,6 +46,7 @@ from openpas.engine.state import (
     Segment,
     State,
     Status,
+    SurrenderQuote,
 )
 from openpas.market import MarketData
 from openpas.money import ONE, ZERO
@@ -65,6 +66,8 @@ class ContractValues:
     segments: dict[str, Decimal]
     protected_income_value: Decimal
     surrender_charge_rate: Decimal
+    market_value_adjustment: Decimal
+    minimum_guaranteed_value: Decimal | None
     surrender_value: Decimal
     free_withdrawal_remaining: Decimal
     locked_payout_rate: Decimal | None
@@ -131,6 +134,8 @@ class _Run:
         self.s = State()
         if product.rider.module != rider.MODULE:
             raise EngineError(f"Unsupported rider module {product.rider.module!r}")
+        if product.mva is not None and product.mva.module != mva.MODULE:
+            raise EngineError(f"Unsupported MVA module {product.mva.module!r}")
 
     # ----------------------------------------------------------------- issue
     def validate_issue(self) -> None:
@@ -166,6 +171,10 @@ class _Run:
             sid: Segment(sid, amounts[sid], c.issue_date, self.p.declared(sid, c.issue_date))
             for sid in s.allocation
         }
+        if self.p.mva is not None:
+            s.mva_issue_rate = self.m.index_value(self.p.mva.reference_rate, c.issue_date)
+        if self.p.minimum_value is not None:
+            s.minimum_value = self.r.money(c.premium * self.p.minimum_value.percent_of_premium)
         self._start_contract_year(1)
         self._post(c.issue_date, "ISSUE", c.premium, note=f"PIV bonus {self.p.rider.piv_bonus}")
 
@@ -261,6 +270,10 @@ class _Run:
                 note=f"rate {blended:.6f}",
             )
         self._renew_terms(day)
+        if s.minimum_value is not None and self.p.minimum_value is not None:
+            s.minimum_value = self.r.money(
+                s.minimum_value * (ONE + self.p.minimum_value.accumulation_rate)
+            )
         self._start_contract_year(year + 1)
         if s.status is Status.INCOME and s.income is not None:
             recalculated = rider.annual_income(s.piv, s.income.locked_rate, self.r)
@@ -308,6 +321,7 @@ class _Run:
             )
             self._deduct(from_av)
             s.piv -= cut
+            self._reduce_minimum_value(from_av)
         from_insurer = payment - from_av
         self._post(
             day,
@@ -355,20 +369,15 @@ class _Run:
             # also ends the income guarantee.
             self._full_surrender(day, t.id)
             return
-        rate = self.p.surrender_charge_rate(s.contract_year)
+        q = self.quote(day, t.amount)
         if s.status is Status.ACTIVE:
-            free_part = min(t.amount, s.free_remaining)
-            s.free_remaining -= free_part
-            charged = t.amount - free_part
-        else:  # income phase: the whole withdrawal is excess, no free amount
-            charged = t.amount
-        charge = withdrawals.surrender_charge(charged, rate, self.r)
+            s.free_remaining -= t.amount - q.charged
         cut = rider.proportional_reduction(s.piv, t.amount, av, self.r)
         self._deduct(t.amount)
         s.piv -= cut
-        self._post(day, "WITHDRAWAL", t.amount, t.id, note=f"net paid {t.amount - charge}")
-        if charge > ZERO:
-            self._post(day, "SURRENDER_CHARGE", charge, t.id, note=f"rate {rate}")
+        self._reduce_minimum_value(t.amount)
+        self._post(day, "WITHDRAWAL", t.amount, t.id, note=f"net paid {q.net}")
+        self._post_quote(day, q, t.id)
         self._post(day, "PIV_REDUCTION", cut, t.id)
         if s.status is Status.INCOME and s.income is not None:
             s.income.annual_amount = rider.annual_income(s.piv, s.income.locked_rate, self.r)
@@ -379,16 +388,82 @@ class _Run:
         if s.status is Status.GUARANTEED_INCOME:
             raise EngineError(f"{txn_id}: no cash value to surrender")
         av = s.account_value
-        rate = self.p.surrender_charge_rate(s.contract_year)
-        charged = max(ZERO, av - s.free_remaining) if s.status is Status.ACTIVE else av
-        charge = withdrawals.surrender_charge(charged, rate, self.r)
+        q = self.quote(day, None)
         self._deduct(av)
         s.piv = self.r.money(ZERO)
         s.free_remaining = self.r.money(ZERO)
+        s.minimum_value = None if s.minimum_value is None else self.r.money(ZERO)
         s.status = Status.SURRENDERED
-        self._post(day, "FULL_SURRENDER", av, txn_id, note=f"net paid {av - charge}")
-        if charge > ZERO:
-            self._post(day, "SURRENDER_CHARGE", charge, txn_id, note=f"rate {rate}")
+        self._post(day, "FULL_SURRENDER", av, txn_id, note=f"net paid {q.net}")
+        self._post_quote(day, q, txn_id)
+
+    # ------------------------------------------------------- surrender values
+    def quote(self, day: date, amount: Decimal | None) -> SurrenderQuote:
+        """Price taking ``amount`` (None: everything) out of the AV on ``day``.
+
+        Surrender charge and MVA apply to the part above the free amount (all of
+        it during income). A full surrender never pays less than the minimum
+        guaranteed surrender value.
+        """
+        s, p = self.s, self.p
+        av = s.account_value
+        full = amount is None
+        gross = av if amount is None else amount
+        free = s.free_remaining if s.status is Status.ACTIVE else ZERO
+        charged = max(ZERO, gross - free)
+        rate = p.surrender_charge_rate(s.contract_year)
+        charge = withdrawals.surrender_charge(charged, rate, self.r)
+        factor = ZERO
+        if (
+            p.mva is not None
+            and s.mva_issue_rate is not None
+            and charged > ZERO
+            and (s.status is Status.ACTIVE or p.mva.applies_to_income_excess)
+        ):
+            months = mva.months_remaining(self.c.issue_date, p.surrender_period_years, day)
+            if months > 0:
+                current = self.m.index_value(p.mva.reference_rate, day)
+                factor = mva.factor(s.mva_issue_rate, current, p.mva.spread, months)
+        adjustment = self.r.money(charged * factor)
+        net = gross - charge + adjustment
+        top_up = ZERO
+        if full and s.minimum_value is not None and net < s.minimum_value:
+            top_up = s.minimum_value - net
+            net = s.minimum_value
+        if net < ZERO:
+            # [Guess] On a partial withdrawal the charge and a negative MVA can
+            # take at most the whole withdrawal.
+            adjustment -= net
+            net = ZERO
+        return SurrenderQuote(
+            gross=gross,
+            charged=charged,
+            surrender_charge=charge,
+            mva_factor=factor,
+            market_value_adjustment=adjustment,
+            minimum_value_top_up=self.r.money(top_up),
+            net=self.r.money(net),
+        )
+
+    def _post_quote(self, day: date, q: SurrenderQuote, txn_id: str) -> None:
+        if q.surrender_charge > ZERO:
+            rate = self.p.surrender_charge_rate(self.s.contract_year)
+            self._post(day, "SURRENDER_CHARGE", q.surrender_charge, txn_id, note=f"rate {rate}")
+        if q.market_value_adjustment != ZERO:
+            self._post(
+                day,
+                "MARKET_VALUE_ADJUSTMENT",
+                q.market_value_adjustment,
+                txn_id,
+                note=f"factor {q.mva_factor:.6f}",
+            )
+        if q.minimum_value_top_up > ZERO:
+            self._post(day, "MINIMUM_VALUE_TOP_UP", q.minimum_value_top_up, txn_id)
+
+    def _reduce_minimum_value(self, amount: Decimal) -> None:
+        """[Guess] Every dollar out of the AV lowers the minimum value dollar for dollar."""
+        if self.s.minimum_value is not None:
+            self.s.minimum_value = max(self.r.money(ZERO), self.s.minimum_value - amount)
 
     def _elect_income(self, t: ElectIncome) -> None:
         s, p, day = self.s, self.p, t.effective_date
@@ -489,12 +564,8 @@ class _Run:
         s = self.s
         av = s.account_value
         rate = self.p.surrender_charge_rate(s.contract_year)
-        if s.status is Status.ACTIVE:
-            charge = withdrawals.surrender_charge(max(ZERO, av - s.free_remaining), rate, self.r)
-        elif s.status is Status.INCOME:
-            charge = withdrawals.surrender_charge(av, rate, self.r)
-        else:
-            charge = ZERO
+        open_with_cash = s.status in (Status.ACTIVE, Status.INCOME)
+        q = self.quote(as_of, None) if open_with_cash else None
         income = s.income if s.status in (Status.INCOME, Status.GUARANTEED_INCOME) else None
         payment = None
         if income is not None:
@@ -506,10 +577,10 @@ class _Run:
             account_value=av,
             segments={k: seg.value for k, seg in s.segments.items()},
             protected_income_value=s.piv,
-            surrender_charge_rate=rate if s.status in (Status.ACTIVE, Status.INCOME) else ZERO,
-            surrender_value=av - charge
-            if s.status in (Status.ACTIVE, Status.INCOME)
-            else self.r.money(ZERO),
+            surrender_charge_rate=rate if open_with_cash else ZERO,
+            market_value_adjustment=q.market_value_adjustment if q else self.r.money(ZERO),
+            minimum_guaranteed_value=s.minimum_value,
+            surrender_value=q.net if q else self.r.money(ZERO),
             free_withdrawal_remaining=s.free_remaining
             if s.status is Status.ACTIVE
             else self.r.money(ZERO),

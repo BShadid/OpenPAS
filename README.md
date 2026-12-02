@@ -18,7 +18,8 @@ handles today.
 | `src/openpas/engine/` | The calculation engine: crediting, rider charges, withdrawals, income, death |
 | `src/openpas/product/` | Product version model and the TOML loader |
 | `products/opas-fia-piv/1/` | The example product: single-premium FIA with a Protected Income Value rider |
-| `market-data/MADEUP500.csv` | A made-up index standing in for the S&P 500 (real data needs a licence) |
+| `products/opas-fia-piv/2/` | Version 2 of it, adding a Market Value Adjustment and a minimum surrender value |
+| `market-data/` | A made-up index standing in for the S&P 500 (real data needs a licence) and a made-up reference interest rate |
 | `tests/reference/cases/` | Reference contracts with expected values, run on every change |
 | `docs/` | How the engine works, the product file format and worked examples |
 
@@ -33,6 +34,8 @@ handles today.
 * Income can start from the 50th birthday until before the 90th, single or joint
   life, at a payout percentage locked at election. Payments continue for life,
   even after the AV runs out.
+* Version 2 adds a Market Value Adjustment on money taken out above the free
+  amount during the surrender period, with a minimum guaranteed surrender value.
 * On death, beneficiaries can annuitize the PIV if death is at least 5 years
   after issue; before that, the AV.
 

@@ -1,0 +1,33 @@
+# Declared renewal rates. A term uses the declaration in effect on its start
+# date. Carriers add rows here when they change rates; existing rows are never
+# edited. [Made up] values.
+
+[[rate]]
+strategy = "PTP_CAP"
+effective_from = 2019-01-01
+parameters = { cap = "0.0600" }
+
+[[rate]]
+strategy = "FIXED"
+effective_from = 2019-01-01
+parameters = { rate = "0.0300" }
+
+[[rate]]
+strategy = "PTP_CAP"
+effective_from = 2023-01-01
+parameters = { cap = "0.0550" }
+
+[[rate]]
+strategy = "FIXED"
+effective_from = 2023-01-01
+parameters = { rate = "0.0275" }
+
+[[rate]]
+strategy = "PTP_CAP"
+effective_from = 2028-01-01
+parameters = { cap = "0.0500" }
+
+[[rate]]
+strategy = "FIXED"
+effective_from = 2028-01-01
+parameters = { rate = "0.0250" }

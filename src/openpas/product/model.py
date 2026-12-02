@@ -78,6 +78,28 @@ class RiderTerms:
 
 
 @dataclass(frozen=True)
+class MvaTerms:
+    """Market Value Adjustment inputs. The rule is in ``openpas.engine.mva``."""
+
+    module: str
+    reference_rate: str  # market data series holding the reference interest rate
+    spread: Decimal
+    applies_to_income_excess: bool = True
+
+
+@dataclass(frozen=True)
+class MinimumValueTerms:
+    """Minimum guaranteed surrender value (state nonforfeiture law).
+
+    Starts at ``percent_of_premium`` x premium, grows at ``accumulation_rate``
+    each anniversary and falls by every amount taken out.
+    """
+
+    percent_of_premium: Decimal
+    accumulation_rate: Decimal
+
+
+@dataclass(frozen=True)
 class ProductVersion:
     code: str
     version: int
@@ -93,6 +115,12 @@ class ProductVersion:
     rate_declarations: tuple[RateDeclaration, ...]
     rider: RiderTerms
     rounding: Rounding
+    mva: MvaTerms | None = None  # None: no Market Value Adjustment
+    minimum_value: MinimumValueTerms | None = None  # None: no minimum value floor
+
+    @property
+    def surrender_period_years(self) -> int:
+        return len(self.surrender_charges)
 
     def surrender_charge_rate(self, contract_year: int) -> Decimal:
         if 1 <= contract_year <= len(self.surrender_charges):

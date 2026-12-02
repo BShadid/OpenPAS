@@ -56,6 +56,19 @@ class DeathClaim:
     lump_sum: Decimal  # [Guess] a lump sum of the AV is always available
 
 
+@dataclass(frozen=True)
+class SurrenderQuote:
+    """What taking ``gross`` out of the AV pays, step by step."""
+
+    gross: Decimal  # amount taken from the AV
+    charged: Decimal  # part above the free amount
+    surrender_charge: Decimal
+    mva_factor: Decimal
+    market_value_adjustment: Decimal  # signed: negative pays less
+    minimum_value_top_up: Decimal  # added so a full surrender pays the minimum value
+    net: Decimal  # paid out
+
+
 @dataclass
 class State:
     status: Status = Status.ACTIVE
@@ -68,6 +81,8 @@ class State:
     free_remaining: Decimal = ZERO
     income: IncomeState | None = None
     death_claim: DeathClaim | None = None
+    mva_issue_rate: Decimal | None = None  # reference rate on the issue date
+    minimum_value: Decimal | None = None  # minimum guaranteed surrender value
 
     @property
     def account_value(self) -> Decimal:

@@ -19,8 +19,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def default_market(root: Path = REPO_ROOT) -> MarketData:
+    data = root / "market-data"
     return MarketData(
-        {"MADEUP500": IndexSeries.from_csv("MADEUP500", root / "market-data" / "MADEUP500.csv")}
+        {
+            "MADEUP500": IndexSeries.from_csv("MADEUP500", data / "MADEUP500.csv"),
+            # Monthly made-up rates: allow a month's lookback so any date has a rate.
+            "MADEUP_TSY10": IndexSeries.from_csv(
+                "MADEUP_TSY10", data / "MADEUP_TSY10.csv", max_lookback_days=31
+            ),
+        }
     )
 
 
@@ -59,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         "segments",
         "protected_income_value",
         "surrender_charge_rate",
+        "market_value_adjustment",
+        "minimum_guaranteed_value",
         "surrender_value",
         "free_withdrawal_remaining",
         "locked_payout_rate",

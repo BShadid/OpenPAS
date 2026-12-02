@@ -19,6 +19,8 @@ from typing import Any
 from openpas.money import Rounding, to_decimal
 from openpas.product.model import (
     FREQUENCIES_PER_YEAR,
+    MinimumValueTerms,
+    MvaTerms,
     PayoutBand,
     ProductVersion,
     RateDeclaration,
@@ -114,6 +116,23 @@ def load_product(directory: str | Path) -> ProductVersion:
     )
     _check_bands(rider)
 
+    mva = None
+    mva_table = data.get("mva")
+    if mva_table is not None and _flag_in(mva_table, "enabled", "mva", False):
+        mva = MvaTerms(
+            module=mva_table["module"],
+            reference_rate=mva_table["reference_rate"],
+            spread=_dec(mva_table, "spread", "mva"),
+            applies_to_income_excess=_flag_in(mva_table, "applies_to_income_excess", "mva", True),
+        )
+    minimum_value = None
+    if "minimum_value" in data:
+        mv = data["minimum_value"]
+        minimum_value = MinimumValueTerms(
+            percent_of_premium=_dec(mv, "percent_of_premium", "minimum_value"),
+            accumulation_rate=_dec(mv, "accumulation_rate", "minimum_value"),
+        )
+
     rounding_table = data.get("rounding", {})
     return ProductVersion(
         code=p["code"],
@@ -136,13 +155,19 @@ def load_product(directory: str | Path) -> ProductVersion:
             places=int(rounding_table.get("money_places", 2)),
             mode=str(rounding_table.get("mode", "ROUND_HALF_UP")),
         ),
+        mva=mva,
+        minimum_value=minimum_value,
     )
 
 
 def _flag(table: dict[str, Any], key: str, default: bool) -> bool:
+    return _flag_in(table, key, "rider", default)
+
+
+def _flag_in(table: dict[str, Any], key: str, where: str, default: bool) -> bool:
     value = table.get(key, default)
     if not isinstance(value, bool):
-        raise ProductFileError(f"rider.{key} must be true or false")
+        raise ProductFileError(f"{where}.{key} must be true or false")
     return value
 
 

@@ -1,0 +1,93 @@
+title = "MVA when rates have fallen, including an excess withdrawal during income"
+description = """
+Product version 2. Issued when the made-up reference rate was 5.00%. Rates
+fall, so the adjustment is positive. Income is elected in year 2; scheduled
+payments get no MVA, but an excess withdrawal in year 4 is fully charged and
+adjusted. The surrender in year 6 shows a positive MVA on a full surrender.
+"""
+
+[contract]
+id = "REF-007"
+product = "OPAS-FIA-PIV"
+product_version = 2
+issue_date = 2022-01-15
+premium = "150000.00"
+allocation = { FIXED = "1" }
+covered_lives = [{ id = "A", birth_date = 1958-04-04 }]
+
+[[transactions]]
+id = "I1"
+type = "elect_income"
+effective_date = 2023-02-15
+frequency = "quarterly"
+
+[[transactions]]
+id = "X1"
+type = "withdrawal"
+effective_date = 2025-06-15
+amount = "10000.00"
+
+[[transactions]]
+id = "S1"
+type = "full_surrender"
+effective_date = 2027-03-15
+
+[[expected]]
+as_of = 2023-02-15
+note = "income elected; payments carry no MVA"
+status = "income"
+contract_year = "2"
+account_value = "150947.46"
+protected_income_value = "187832.21"
+market_value_adjustment = "4336.48"
+minimum_guaranteed_value = "130177.50"
+surrender_value = "141698.67"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.050"
+annual_income = "9540.00"
+income_payment = "2385.00"
+next_income_date = "2023-05-15"
+
+[[expected]]
+as_of = 2025-06-15
+note = "excess withdrawal: charge and positive MVA on the whole amount"
+status = "income"
+contract_year = "4"
+account_value = "124823.72"
+protected_income_value = "166447.86"
+market_value_adjustment = "16467.77"
+minimum_guaranteed_value = "101089.86"
+surrender_value = "132553.83"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.050"
+annual_income = "8322.39"
+income_payment = "2080.60"
+next_income_date = "2025-08-15"
+
+[[expected]]
+as_of = 2027-03-14
+note = "day before surrender"
+status = "income"
+contract_year = "6"
+account_value = "115099.45"
+protected_income_value = "163705.71"
+market_value_adjustment = "15580.04"
+minimum_guaranteed_value = "88183.51"
+surrender_value = "124924.52"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.050"
+annual_income = "8486.83"
+income_payment = "2121.71"
+next_income_date = "2027-05-15"
+
+[[expected]]
+as_of = 2027-03-15
+note = "full surrender with a positive MVA"
+status = "surrendered"
+contract_year = "6"
+account_value = "0.00"
+protected_income_value = "0.00"
+market_value_adjustment = "0.00"
+minimum_guaranteed_value = "0.00"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"
