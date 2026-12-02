@@ -1,0 +1,38 @@
+{% macro input(f, name, value, choices, error=None) -%}
+{% if f.readonly %}
+  <span class="readonly">{{ value }}</span>
+{% elif f.kind == "bool" %}
+  <input type="checkbox" name="{{ name }}" {% if value %}checked{% endif %}>
+{% elif f.kind == "choice" %}
+  <select name="{{ name }}" {% if error %}aria-invalid="true"{% endif %}>
+    {% if f.optional %}<option value="">(none)</option>{% endif %}
+    {% set opts = choices.get(f.choices, []) %}
+    {% if value and value not in opts %}<option value="{{ value }}" selected>{{ value }} (not registered)</option>{% endif %}
+    {% for o in opts %}<option value="{{ o }}" {% if o == value %}selected{% endif %}>{{ o }}</option>{% endfor %}
+  </select>
+{% elif f.kind == "multi" %}
+  <span class="checks">
+  {% for o in choices.get(f.choices, []) %}
+    <label class="inline"><input type="checkbox" name="{{ name }}" value="{{ o }}" {% if o in value %}checked{% endif %}> {{ o }}</label>
+  {% endfor %}
+  </span>
+{% else %}
+  <input type="{{ 'date' if f.kind == 'date' else 'text' }}" name="{{ name }}" value="{{ value }}"
+    {% if f.kind in ('decimal', 'int') %}inputmode="decimal" class="num"{% endif %}
+    {% if error %}aria-invalid="true"{% endif %}>
+{% endif %}
+{% if error %}<span class="err">{{ error }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro show(f, value) -%}
+{% if f.kind == "bool" %}{{ "Yes" if value else "No" }}
+{% elif f.kind == "multi" %}{{ value | join(", ") }}
+{% elif value == "" %}<span class="muted">-</span>
+{% elif f.kind == "choice" and f.choices in ("crediting", "rider", "mva") %}<a href="/modules/{{ value }}"><code>{{ value }}</code></a>
+{% else %}{{ value }}{% endif %}
+{%- endmacro %}
+
+{% macro diff(lines) -%}
+<pre class="diff">{% for l in lines %}{% if l.startswith('+++') or l.startswith('---') %}<span class="h">{{ l }}</span>{% elif l.startswith('@@') %}<span class="at">{{ l }}</span>{% elif l.startswith('+') %}<span class="add">{{ l }}</span>{% elif l.startswith('-') %}<span class="del">{{ l }}</span>{% else %}{{ l }}{% endif %}
+{% endfor %}</pre>
+{%- endmacro %}

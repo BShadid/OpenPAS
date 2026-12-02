@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ m.name }}{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/modules">Logic modules</a> / {{ m.name }}</p>{% endblock %}
+{% block content %}
+<h1><code>{{ m.name }}</code> <span class="tag logic">{{ kinds[m.kind] }}</span></h1>
+<p class="lead">{{ m.summary }}</p>
+<section class="card">
+  {% if m.doc != m.summary %}<p class="pre">{{ m.doc }}</p>{% endif %}
+  <dl>
+    <dt>Declared rate parameters</dt><dd>{{ m.declared_parameters | join(", ") or "-" }}</dd>
+    <dt>Used by</dt><dd>{{ usage | join(", ") or "-" }}</dd>
+    <dt>Source</dt><dd><code>{{ m.source_file }}</code> (read only)</dd>
+  </dl>
+</section>
+<details class="card" open><summary>Source code</summary><pre class="code">{{ m.source_code() }}</pre></details>
+{% endblock %}

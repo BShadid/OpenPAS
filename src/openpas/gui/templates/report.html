@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "macros.html" import diff %}
+{% block title %}Validation · draft{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / <a href="/drafts/{{ draft.id }}">{{ draft.title }}</a> / validation</p>{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Validation report</h1>
+    <p class="lead">Draft of version {{ report.target_version }} compared with version {{ report.base_version }}, run {{ report.created_at }}.</p>
+  </div>
+  <form method="post" action="/drafts/{{ draft.id }}/validate"><button class="btn">Run again</button></form>
+</div>
+
+{% if not current %}<p class="notice warn">The draft has changed since this report was made. Run it again before publishing.</p>{% endif %}
+{% if report.ok %}
+  <p class="notice ok">Nothing blocks publishing. {{ report.changed_cases | length }} of {{ report.cases | length }} reference contracts change; review them below.</p>
+{% else %}
+  <div class="notice bad"><strong>This draft can't be published yet:</strong><ul>{% for b in report.blocking %}<li>{{ b }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% for w in report.warnings %}<p class="notice warn">{{ w }}</p>{% endfor %}
+
+<section class="card">
+  <h2>What changed in the product files</h2>
+  {% for name, lines in report.file_diffs.items() %}{% if lines %}{{ diff(lines) }}{% endif %}{% endfor %}
+  {% if not report.has_changes %}<p class="muted">No changes.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Reference contracts, before and after</h2>
+  <table class="list">
+    <thead><tr><th>Contract</th><th>Result</th><th>Values that moved</th><th>Ledger</th></tr></thead>
+    <tbody>
+    {% for c in report.cases %}
+      <tr>
+        <td><a href="#{{ c.stem }}">{{ c.stem }}</a><br><span class="muted small">{{ c.title }}</span></td>
+        <td><span class="tag {{ c.status }}">{{ c.status }}</span></td>
+        <td>{{ c.moved | join(", ") or "-" }}</td>
+        <td>{% if c.error %}-{% elif c.ledger_changed %}{{ c.ledger_rows_before }} → {{ c.ledger_rows_after }} rows, changed{% else %}same{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% for c in report.cases if c.status != "unchanged" %}
+<section class="card" id="{{ c.stem }}">
+  <h2>{{ c.stem }}: {{ c.title }}</h2>
+  {% if c.error %}<p class="notice bad">{{ c.error }}</p>{% else %}
+  <table class="list compact">
+    <thead><tr><th>As of</th><th>Value</th><th class="num">Before</th><th class="num">After</th></tr></thead>
+    <tbody>
+    {% for p in c.points %}{% for k in p.changed %}
+      <tr><td>{{ p.as_of }}{% if p.note and loop.first %}<br><span class="muted small">{{ p.note }}</span>{% endif %}</td><td>{{ k }}</td><td class="num">{{ p.before.get(k, "") }}</td><td class="num">{{ p.after.get(k, "") }}</td></tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+  {% if c.ledger_changed %}<details><summary>Ledger lines that differ (first {{ c.ledger_diff | length }})</summary>{{ diff(c.ledger_diff) }}</details>{% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if report.ok and current %}
+<section class="card publish" id="publish">
+  <h2>Publish as version {{ report.target_version }}</h2>
+  <p>This writes a new, locked version folder. Version {{ report.base_version }} and the contracts on it are not changed. Nothing is committed to git; commit the new files through your usual review.</p>
+  {% if publish_error %}<p class="notice bad">{{ publish_error }}</p>{% endif %}
+  <form method="post" action="/drafts/{{ draft.id }}/publish">
+    <div class="field"><label>Your name</label><div><input type="text" name="author" value="{{ author or '' }}" required></div></div>
+    <div class="field"><label>Change note</label><div><textarea name="note" rows="3" required placeholder="What changed and why">{{ note or '' }}</textarea></div></div>
+    <div class="field"><label>Reference contracts</label><div><label class="inline"><input type="checkbox" name="add_cases" checked> Copy the {{ report.cases | length }} reference contracts to version {{ report.target_version }}, with the after values above as their expected values</label></div></div>
+    <div class="actions"><button class="btn primary">Publish version {{ report.target_version }}</button></div>
+  </form>
+</section>
+{% elif publish_error %}<p class="notice bad">{{ publish_error }}</p>
+{% endif %}
+{% endblock %}

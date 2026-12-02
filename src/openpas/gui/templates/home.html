@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Products</h1>
+<p class="lead">Published versions are locked: contracts issued on them keep their terms. To change a product, start a draft from a version, edit it, check it against the reference contracts and publish it as the next version.</p>
+
+{% if drafts %}
+<section class="card">
+  <h2>Drafts in progress</h2>
+  <table class="list">
+    <thead><tr><th>Draft</th><th>Started from</th><th>Started</th><th></th></tr></thead>
+    <tbody>
+    {% for d in drafts %}
+      <tr>
+        <td><a href="/drafts/{{ d.id }}">{{ d.title }}</a></td>
+        <td>{{ d.product_dir }} version {{ d.base_version }}</td>
+        <td>{{ d.meta.created_at }}</td>
+        <td><a class="btn small" href="/drafts/{{ d.id }}">Open</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% for pdir, versions in products %}
+<section class="card">
+  <h2>{{ versions[-1].code if versions else pdir }}</h2>
+  <table class="list">
+    <thead><tr><th>Version</th><th>Name</th><th>Published</th><th>Change</th><th></th></tr></thead>
+    <tbody>
+    {% for v in versions | reverse %}
+      <tr>
+        <td><a href="/products/{{ pdir }}/{{ v.version }}">Version {{ v.version }}</a></td>
+        <td>{{ v.name }}{% if v.made_up %} <span class="tag">example</span>{% endif %}{% if v.error %} <span class="tag bad">does not load</span>{% endif %}</td>
+        <td>{% if v.release %}{{ v.release.published_at }} by {{ v.release.published_by }}{% else %}<span class="muted">in repository</span>{% endif %}</td>
+        <td>{% if v.release %}{{ v.release.change_note }}{% endif %}</td>
+        <td>
+          <form method="post" action="/products/{{ pdir }}/{{ v.version }}/draft">
+            <button class="btn small">Start a draft</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<p class="notice">No products found in the products folder.</p>
+{% endfor %}
+{% endblock %}

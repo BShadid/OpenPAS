@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "macros.html" import input %}
+{% block title %}{{ section.title }} · draft{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / <a href="/drafts/{{ draft.id }}">{{ draft.title }}</a> / {{ section.title }}</p>{% endblock %}
+{% block content %}
+<div class="layout">
+<aside class="side">
+  <p class="muted small">Draft of version {{ draft.target_version }}</p>
+  <ul>
+  {% for s in sections %}<li><a href="/drafts/{{ draft.id }}/sections/{{ s.id }}" {% if s.id == section.id %}aria-current="page"{% endif %}>{{ s.title }}</a></li>{% endfor %}
+  <li><a href="/drafts/{{ draft.id }}/raw">TOML files</a></li>
+  </ul>
+  <a class="btn" href="/drafts/{{ draft.id }}">Back to draft</a>
+</aside>
+<div>
+<h1>{{ section.title }}{% if section.logic %} <span class="tag logic">logic</span>{% endif %}</h1>
+{% if section.help %}<p class="lead">{{ section.help }}</p>{% endif %}
+{% if saved %}<p class="notice ok">Saved to the draft.</p>{% endif %}
+{% if errors %}<p class="notice bad">Nothing was saved. Fix the marked fields.</p>{% endif %}
+{% if errors._rows %}<p class="notice bad">{{ errors._rows }}</p>{% endif %}
+{% if load_error %}<p class="notice bad"><strong>The draft does not load:</strong> {{ load_error }}</p>{% endif %}
+
+<form method="post" class="card">
+{% if section.kind == "table" %}
+  {% if section.optional %}
+    <label class="present"><input type="checkbox" name="_present" {% if data.present %}checked{% endif %} data-toggle="fields"> Include this section in the product</label>
+  {% endif %}
+  <div class="fields" id="fields" {% if section.optional and not data.present %}hidden{% endif %}>
+  {% for f in fields %}
+    <div class="field">
+      <label>{{ f.label }}</label>
+      <div>
+        {{ input(f, f.key, data["values"][f.key], choices, errors.get(f.key)) }}
+        {% if f.help %}<p class="help">{{ f.help }}</p>{% endif %}
+        {% if f.choices in ("crediting", "rider", "mva") and modules.get(data["values"][f.key]) %}
+          <p class="help">{{ modules[data["values"][f.key]].summary }} <a href="/modules/{{ data["values"][f.key] }}">See the module</a></p>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+  </div>
+{% else %}
+  <div class="scroll">
+  <table class="rows" data-rows>
+    <thead><tr>{% if section.kind == "list" %}<th>Year</th>{% endif %}{% for f in fields %}<th>{{ f.label }}</th>{% endfor %}<th></th></tr></thead>
+    <tbody>
+    {% for r in data.rows %}{% set i = loop.index0 %}
+      <tr>
+        {% if section.kind == "list" %}<td class="idx"></td>{% endif %}
+        {% for f in fields %}<td>{{ input(f, i ~ "." ~ f.key, r[f.key], choices, errors.get(i ~ "." ~ f.key)) }}</td>{% endfor %}
+        <td><input type="hidden" name="_row" value="{{ i }}"><button type="button" class="btn small ghost" data-remove>Remove</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <template data-row-template>
+    <tr>
+      {% if section.kind == "list" %}<td class="idx"></td>{% endif %}
+      {% for f in fields %}<td>{{ input(f, "__i__." ~ f.key, "" if f.kind != "multi" else [], choices) }}</td>{% endfor %}
+      <td><input type="hidden" name="_row" value="__i__"><button type="button" class="btn small ghost" data-remove>Remove</button></td>
+    </tr>
+  </template>
+  <p><button type="button" class="btn small" data-add>Add a row</button></p>
+  {% if section.id == "strategies" %}
+  <div class="modules">
+    <h3>Crediting methods you can choose</h3>
+    <ul>{% for name in choices.crediting %}<li><a href="/modules/{{ name }}"><code>{{ name }}</code></a>: {{ modules[name].summary }}{% if modules[name].declared_parameters %} <span class="muted">(declared rates: {{ modules[name].declared_parameters | join(", ") }})</span>{% endif %}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+{% endif %}
+  <div class="actions">
+    <button class="btn primary">Save to draft</button>
+    <a class="btn ghost" href="/drafts/{{ draft.id }}/sections/{{ section.id }}">Undo unsaved edits</a>
+  </div>
+</form>
+</div>
+</div>
+{% endblock %}

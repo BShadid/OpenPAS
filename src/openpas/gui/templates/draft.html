@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Draft: {{ draft.title }}{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / <a href="/products/{{ draft.product_dir }}/{{ draft.base_version }}">{{ draft.product_dir }} version {{ draft.base_version }}</a> / draft</p>{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>{{ draft.title }} <span class="tag draft">draft of version {{ draft.target_version }}</span></h1>
+    <p class="lead">Started from version {{ draft.base_version }} on {{ draft.meta.created_at }}. Nothing here affects contracts until it is validated and published.</p>
+  </div>
+  <div class="row">
+    <form method="post" action="/drafts/{{ draft.id }}/validate"><button class="btn primary">Validate against reference contracts</button></form>
+    {% if report %}<a class="btn" href="/drafts/{{ draft.id }}/report">Last report{% if not report_current %} (out of date){% endif %}</a>{% endif %}
+  </div>
+</div>
+
+{% if load_error %}<p class="notice bad"><strong>The draft does not load:</strong> {{ load_error }}</p>{% endif %}
+{% if findings %}
+  {% for e in findings.errors %}<p class="notice bad">{{ e }}</p>{% endfor %}
+  {% for w in findings.warnings %}<p class="notice warn">{{ w }}</p>{% endfor %}
+{% endif %}
+
+<section class="card">
+  <h2>Sections</h2>
+  <table class="list">
+    <thead><tr><th>Section</th><th>Kind</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sections %}
+      <tr>
+        <td><a href="/drafts/{{ draft.id }}/sections/{{ s.id }}">{{ s.title }}</a></td>
+        <td>{% if s.logic %}<span class="tag logic">logic</span> {% endif %}<span class="muted">{{ s.file }}.toml</span></td>
+        <td>{% if s.id in changed %}<span class="tag changed">changed</span>{% else %}<span class="muted">as version {{ draft.base_version }}</span>{% endif %}</td>
+        <td><a class="btn small" href="/drafts/{{ draft.id }}/sections/{{ s.id }}">Edit</a></td>
+      </tr>
+    {% endfor %}
+      <tr>
+        <td><a href="/drafts/{{ draft.id }}/raw">Edit the TOML files directly</a></td>
+        <td><span class="muted">product.toml, rates.toml</span></td><td></td>
+        <td><a class="btn small" href="/drafts/{{ draft.id }}/raw">Edit</a></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<form method="post" action="/drafts/{{ draft.id }}/delete" class="danger-zone"
+      onsubmit="return confirm('Discard this draft? This cannot be undone.')">
+  <button class="btn danger small">Discard draft</button>
+</form>
+{% endblock %}

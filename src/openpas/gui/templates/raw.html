@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}TOML files · draft{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / <a href="/drafts/{{ draft.id }}">{{ draft.title }}</a> / TOML files</p>{% endblock %}
+{% block content %}
+<h1>Edit the TOML files</h1>
+<p class="lead">For changes the forms don't cover. Write every decimal as a string (<code>"0.055"</code>), as described in <code>docs/product-file-format.md</code>.</p>
+{% if saved %}<p class="notice ok">Saved to the draft.</p>{% endif %}
+{% if error %}<p class="notice bad">Nothing was saved. {{ error }}</p>{% endif %}
+{% if load_error and not error %}<p class="notice bad"><strong>The draft does not load:</strong> {{ load_error }}</p>{% endif %}
+<form method="post" class="card">
+  <label class="block">product.toml<textarea name="product_toml" rows="30" spellcheck="false">{{ texts["product.toml"] }}</textarea></label>
+  <label class="block">rates.toml<textarea name="rates_toml" rows="16" spellcheck="false">{{ texts["rates.toml"] }}</textarea></label>
+  <div class="actions"><button class="btn primary">Save to draft</button> <a class="btn ghost" href="/drafts/{{ draft.id }}">Back to draft</a></div>
+</form>
+{% endblock %}
