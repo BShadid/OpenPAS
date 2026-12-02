@@ -1,0 +1,89 @@
+title = "Split allocation, withdrawals, allocation change, full surrender"
+description = """
+$250,000 split 60/40 between the index strategy and the fixed account. A
+withdrawal inside the free amount, then one that goes past it and pays a
+surrender charge on the excess only, then a switch to 100% fixed (taking effect
+at the next anniversary), then a full surrender in contract year 5.
+"""
+
+[contract]
+id = "REF-002"
+product = "OPAS-FIA-PIV"
+product_version = 1
+issue_date = 2019-03-15
+premium = "250000.00"
+allocation = { PTP_CAP = "0.6", FIXED = "0.4" }
+covered_lives = [{ id = "A", birth_date = 1962-11-20 }]
+
+[[transactions]]
+id = "W1"
+type = "withdrawal"
+effective_date = 2020-09-15
+amount = "8000.00"
+
+[[transactions]]
+id = "W2"
+type = "withdrawal"
+effective_date = 2021-06-15
+amount = "30000.00"
+
+[[transactions]]
+id = "A1"
+type = "change_allocation"
+effective_date = 2021-08-01
+allocation = { FIXED = "1" }
+
+[[transactions]]
+id = "S1"
+type = "full_surrender"
+effective_date = 2023-05-15
+
+[[expected]]
+as_of = 2020-09-15
+note = "W1 inside the free amount"
+status = "active"
+contract_year = "2"
+account_value = "251262.62"
+protected_income_value = "318654.30"
+surrender_value = "230270.53"
+free_withdrawal_remaining = "18017.19"
+
+[[expected]]
+as_of = 2021-06-15
+note = "W2 exceeds the free amount; 8% charge on the excess"
+status = "active"
+contract_year = "3"
+account_value = "222894.42"
+protected_income_value = "287478.14"
+surrender_value = "205062.87"
+free_withdrawal_remaining = "0.00"
+
+[[expected]]
+as_of = 2022-03-15
+note = "switch to 100% fixed applied at the anniversary"
+status = "active"
+contract_year = "4"
+account_value = "230365.65"
+protected_income_value = "309879.00"
+surrender_value = "215852.61"
+free_withdrawal_remaining = "23036.57"
+
+[[expected]]
+as_of = 2023-05-14
+note = "day before surrender"
+status = "active"
+contract_year = "5"
+account_value = "235483.56"
+protected_income_value = "328471.74"
+surrender_value = "222768.27"
+free_withdrawal_remaining = "23562.10"
+
+[[expected]]
+as_of = 2023-05-15
+note = "full surrender in year 5"
+status = "surrendered"
+contract_year = "5"
+account_value = "0.00"
+protected_income_value = "0.00"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"

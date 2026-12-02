@@ -1,0 +1,109 @@
+# OpenPAS example product: single-premium FIA with a Protected Income Value
+# lifetime income rider.
+#
+# MADE-UP NUMBERS. Nothing here is a real product's rates or terms. Values the
+# person confirmed are marked [Confirmed]; values we invented to make the
+# example run are marked [Made up].
+#
+# Every decimal is a string so it is read exactly. See docs/product-file-format.md.
+
+[product]
+code = "OPAS-FIA-PIV"
+version = 1
+name = "OpenPAS example FIA with Protected Income Value rider"
+made_up = true
+states = "All US states except New York"            # [Confirmed]
+
+[issue]
+min_issue_age = 40                                  # [Made up]
+max_issue_age = 85                                  # [Made up]
+min_premium = "10000.00"                            # [Made up]
+max_premium = "2000000.00"                          # [Made up]
+
+[surrender_charges]
+# Charge rate by contract year (year 1 first). No charge after the last year.
+by_contract_year = ["0.10", "0.09", "0.08", "0.07", "0.06", "0.05", "0.04", "0.03", "0.02", "0.01"]  # [Made up]
+
+[free_withdrawal]
+# Share of the AV at the start of each contract year that can be withdrawn
+# without a surrender charge, before income starts. Not cumulative.
+percent_of_av = "0.10"                              # [Made up]
+
+[[strategies]]
+id = "PTP_CAP"
+name = "Annual point-to-point, capped (made-up index)"
+method = "annual_point_to_point_cap@1"
+term_years = 1
+index = "MADEUP500"                                 # stands in for the S&P 500
+floor = "0"                                         # [Confirmed] 0% floor
+guaranteed_min_cap = "0.01"                         # [Made up]
+
+[[strategies]]
+id = "FIXED"
+name = "Fixed account"
+method = "fixed_declared@1"
+term_years = 1
+guaranteed_min_rate = "0.01"                        # [Made up]
+
+[rider]
+module = "piv_lifetime_income@1"
+piv_bonus = "0.20"                                  # [Confirmed] PIV = premium x 1.20
+piv_credit_multiplier = "2.0"                       # [Confirmed] PIV rate = AV rate x 2.0
+charge_annual_rate = "0.007"                        # [Confirmed] 0.7% a year, 1/12 monthly
+min_election_age = 50                               # [Confirmed] on or after 50th birthday
+max_election_age = 90                               # [Confirmed] before 90th birthday
+death_piv_wait_years = 5                            # [Confirmed]
+income_frequencies = ["biweekly", "monthly", "quarterly", "semiannual", "annual"]  # [Confirmed]
+# Scheduled income payments cut the PIV by PIV x payment / AV.  [Confirmed]
+income_payments_reduce_piv = true
+# An anniversary recalculation never lowers the income amount; only an excess
+# withdrawal can.  [Confirmed 2026-12-02]
+income_never_decreases = true
+
+# Payout percentage by age at election (youngest living covered life for joint).
+# [Made up] example rates the person asked for until real ones exist.
+[[rider.payout_rates]]
+min_age = 50
+max_age = 54
+single = "0.040"
+joint = "0.035"
+
+[[rider.payout_rates]]
+min_age = 55
+max_age = 59
+single = "0.045"
+joint = "0.040"
+
+[[rider.payout_rates]]
+min_age = 60
+max_age = 64
+single = "0.050"
+joint = "0.045"
+
+[[rider.payout_rates]]
+min_age = 65
+max_age = 69
+single = "0.055"
+joint = "0.050"
+
+[[rider.payout_rates]]
+min_age = 70
+max_age = 74
+single = "0.060"
+joint = "0.055"
+
+[[rider.payout_rates]]
+min_age = 75
+max_age = 79
+single = "0.065"
+joint = "0.060"
+
+[[rider.payout_rates]]
+min_age = 80
+max_age = 89
+single = "0.070"
+joint = "0.065"
+
+[rounding]
+money_places = 2                                    # cents
+mode = "ROUND_HALF_UP"                              # [Guess]

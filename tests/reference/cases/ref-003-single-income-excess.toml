@@ -1,0 +1,112 @@
+title = "Single life income, monthly, with an excess withdrawal"
+description = """
+$200,000 premium. Income elected at age 66 (5.5% single-life rate), paid
+monthly. An excess withdrawal in contract year 5 pays a surrender charge on the
+whole amount (no free amount during income), cuts the PIV in proportion and
+lowers future income.
+"""
+
+[contract]
+id = "REF-003"
+product = "OPAS-FIA-PIV"
+product_version = 1
+issue_date = 2020-01-15
+premium = "200000.00"
+allocation = { PTP_CAP = "0.5", FIXED = "0.5" }
+covered_lives = [{ id = "A", birth_date = 1955-03-10 }]
+
+[[transactions]]
+id = "I1"
+type = "elect_income"
+effective_date = 2021-04-15
+frequency = "monthly"
+
+[[transactions]]
+id = "X1"
+type = "withdrawal"
+effective_date = 2024-06-15
+amount = "5000.00"
+
+[[expected]]
+as_of = 2021-04-15
+note = "income elected at 66, first payment"
+status = "income"
+contract_year = "2"
+account_value = "200097.99"
+protected_income_value = "245808.18"
+surrender_value = "182089.17"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.055"
+annual_income = "13596.00"
+income_payment = "1133.00"
+next_income_date = "2021-05-15"
+
+[[expected]]
+as_of = 2022-01-15
+note = "income rises with the PIV credit"
+status = "income"
+contract_year = "3"
+account_value = "195495.78"
+protected_income_value = "249566.84"
+surrender_value = "179856.12"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.055"
+annual_income = "13806.96"
+income_payment = "1150.58"
+next_income_date = "2022-02-15"
+
+[[expected]]
+as_of = 2024-01-15
+note = "flat year: income held at the prior amount"
+status = "income"
+contract_year = "5"
+account_value = "175626.59"
+protected_income_value = "240326.01"
+surrender_value = "165088.99"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.055"
+annual_income = "13985.70"
+income_payment = "1165.48"
+next_income_date = "2024-02-15"
+
+[[expected]]
+as_of = 2024-06-15
+note = "excess withdrawal lowers income"
+status = "income"
+contract_year = "5"
+account_value = "164294.34"
+protected_income_value = "225475.92"
+surrender_value = "154436.68"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.055"
+annual_income = "12401.18"
+income_payment = "1033.43"
+next_income_date = "2024-07-15"
+
+[[expected]]
+as_of = 2025-01-15
+note = "income recalculated after a credit"
+status = "income"
+contract_year = "6"
+account_value = "162835.02"
+protected_income_value = "233251.08"
+surrender_value = "154693.27"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.055"
+annual_income = "12913.59"
+income_payment = "1076.13"
+next_income_date = "2025-02-15"
+
+[[expected]]
+as_of = 2045-01-15
+note = "AV exhausted; payments continue under the guarantee"
+status = "guaranteed_income"
+contract_year = "26"
+account_value = "0.00"
+protected_income_value = "0.00"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.055"
+annual_income = "17950.21"
+income_payment = "1495.85"
+next_income_date = "2045-02-15"

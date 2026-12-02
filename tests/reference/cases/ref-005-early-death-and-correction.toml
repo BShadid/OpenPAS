@@ -1,0 +1,78 @@
+title = "Death within 5 years, with a corrected withdrawal"
+description = """
+A withdrawal was keyed as $15,000 and later reversed and re-entered as $1,500.
+Values as known before the correction differ from values after it, which the
+known_at expectations check. The annuitant dies in contract year 4, before the
+5-year wait, so the death claim is based on the AV, not the PIV.
+"""
+
+[contract]
+id = "REF-005"
+product = "OPAS-FIA-PIV"
+product_version = 1
+issue_date = 2021-07-15
+premium = "75000.00"
+allocation = { FIXED = "1" }
+covered_lives = [{ id = "A", birth_date = 1951-02-28 }]
+
+[[transactions]]
+id = "W1"
+type = "withdrawal"
+effective_date = 2022-02-15
+recorded_at = 2022-02-15T10:00:00
+amount = "15000.00"
+
+[[transactions]]
+id = "R1"
+type = "reversal"
+effective_date = 2022-02-15
+recorded_at = 2022-02-18T16:00:00
+reverses = "W1"
+
+[[transactions]]
+id = "W2"
+type = "withdrawal"
+effective_date = 2022-02-15
+recorded_at = 2022-02-18T16:05:00
+amount = "1500.00"
+
+[[transactions]]
+id = "D1"
+type = "report_death"
+effective_date = 2024-10-03
+recorded_at = 2024-10-10T09:00:00
+life_id = "A"
+
+[[expected]]
+as_of = 2022-03-01
+known_at = 2022-02-16T00:00:00
+note = "as known before the correction ($15,000 withdrawal)"
+status = "active"
+contract_year = "1"
+account_value = "59694.29"
+protected_income_value = "71926.33"
+surrender_value = "53724.86"
+free_withdrawal_remaining = "0.00"
+
+[[expected]]
+as_of = 2022-03-01
+note = "after the correction ($1,500 withdrawal)"
+status = "active"
+contract_year = "1"
+account_value = "73194.29"
+protected_income_value = "88192.63"
+surrender_value = "66474.86"
+free_withdrawal_remaining = "6000.00"
+
+[[expected]]
+as_of = 2024-10-03
+note = "death in year 4: AV basis"
+status = "death_claim"
+contract_year = "4"
+account_value = "78356.98"
+protected_income_value = "104543.37"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"
+"death_claim.piv_available" = "false"
+"death_claim.annuitization_basis" = "78356.98"
+"death_claim.lump_sum" = "78356.98"

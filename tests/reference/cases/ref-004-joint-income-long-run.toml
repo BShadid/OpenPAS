@@ -1,0 +1,106 @@
+title = "Joint life income over 25 years, first death, then last death"
+description = """
+$50,000 premium, joint rider. Income elected at issue: the younger life is 75,
+so the 6.0% joint rate is locked. Annual payments. The older life dies in 2031
+and payments continue; the younger dies in 2044 and the contract closes with a
+death claim (PIV basis, more than 5 years after issue) or, if the AV has run out
+by then, the income simply ends. Shows long-run behaviour of the income rules.
+"""
+
+[contract]
+id = "REF-004"
+product = "OPAS-FIA-PIV"
+product_version = 1
+issue_date = 2019-01-15
+premium = "50000.00"
+allocation = { PTP_CAP = "0.5", FIXED = "0.5" }
+covered_lives = [
+  { id = "A", birth_date = 1940-05-05 },
+  { id = "B", birth_date = 1943-08-08 },
+]
+
+[[transactions]]
+id = "I1"
+type = "elect_income"
+effective_date = 2019-01-15
+frequency = "annual"
+
+[[transactions]]
+id = "D1"
+type = "report_death"
+effective_date = 2031-07-01
+recorded_at = 2031-07-20T09:30:00
+life_id = "A"
+
+[[transactions]]
+id = "D2"
+type = "report_death"
+effective_date = 2044-02-10
+recorded_at = 2044-03-01T10:00:00
+life_id = "B"
+
+[[expected]]
+as_of = 2019-01-15
+note = "joint income from issue at 6.0%"
+status = "income"
+contract_year = "1"
+account_value = "46400.00"
+protected_income_value = "55680.00"
+surrender_value = "41760.00"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.060"
+annual_income = "3600.00"
+income_payment = "3600.00"
+next_income_date = "2020-01-15"
+
+[[expected]]
+as_of = 2031-07-01
+note = "first death; joint income continues"
+status = "income"
+contract_year = "13"
+account_value = "11060.89"
+protected_income_value = "19918.55"
+surrender_value = "11060.89"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.060"
+annual_income = "3641.47"
+income_payment = "3641.47"
+next_income_date = "2032-01-15"
+
+[[expected]]
+as_of = 2035-01-15
+note = "AV runs out on this payment"
+status = "guaranteed_income"
+contract_year = "17"
+account_value = "0.00"
+protected_income_value = "0.00"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.060"
+annual_income = "3641.47"
+income_payment = "3641.47"
+next_income_date = "2036-01-15"
+
+[[expected]]
+as_of = 2040-01-15
+note = "guaranteed income grows at 2x the notional credited rate"
+status = "guaranteed_income"
+contract_year = "22"
+account_value = "0.00"
+protected_income_value = "0.00"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"
+locked_payout_rate = "0.060"
+annual_income = "4620.17"
+income_payment = "4620.17"
+next_income_date = "2041-01-15"
+
+[[expected]]
+as_of = 2044-02-10
+note = "last death ends the income"
+status = "terminated"
+contract_year = "26"
+account_value = "0.00"
+protected_income_value = "0.00"
+surrender_value = "0.00"
+free_withdrawal_remaining = "0.00"
