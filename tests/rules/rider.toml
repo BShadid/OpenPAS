@@ -1,0 +1,23 @@
+rule = "rider.piv_credit"
+description = "PIV credit = PIV x AV credited rate x 2.0 (the rate, not the dollars)."
+
+[[case]]
+name = "capped year"
+piv = "120000"
+av_credited_rate = "0.06"
+multiplier = "2.0"
+expected = "14400.00"
+
+[[case]]
+name = "floored year gives nothing"
+piv = "120000"
+av_credited_rate = "0"
+multiplier = "2.0"
+expected = "0.00"
+
+[[case]]
+name = "blended 50/50 index and fixed"
+piv = "240000"
+av_credited_rate = "0.015"
+multiplier = "2.0"
+expected = "7200.00"

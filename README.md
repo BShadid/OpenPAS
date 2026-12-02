@@ -21,7 +21,9 @@ handles today.
 | `products/opas-fia-piv/2/` | Version 2 of it, adding a Market Value Adjustment and a minimum surrender value |
 | `market-data/` | A made-up index standing in for the S&P 500 (real data needs a licence) and a made-up reference interest rate |
 | `tests/reference/cases/` | Reference contracts with expected values, run on every change |
-| `docs/` | How the engine works, the product file format and worked examples |
+| `src/openpas/testing/` | Testing toolkit: rule tables, a step harness and builders |
+| `src/openpas/registry.py` | Every rule module and product-file input, described as data |
+| `docs/` | How the engine works, the product file format, testing and worked examples |
 
 ## The example product
 
@@ -71,6 +73,8 @@ openpas run tests/reference/cases/ref-001-index-only.toml --as-of 2025-01-15
 ```
 
 `openpas run` prints the contract's ledger and values on the chosen date.
+`openpas rules tests/rules` checks the rule tables. To test one rule or one
+step without a whole policy, see [docs/testing.md](docs/testing.md).
 
 Using the engine from Python:
 

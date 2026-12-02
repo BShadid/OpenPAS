@@ -51,7 +51,7 @@ snapshots rather than replaying from issue.
    recorded.
 
 **[Guess]** This order is ours. It lives in one place
-(`_Run.replay` in `engine/processor.py`) so it is easy to find and change.
+(`ContractRun.replay` in `engine/processor.py`) so it is easy to find and change.
 
 ## Contract statuses
 

@@ -1,0 +1,31 @@
+rule = "crediting.point_to_point_cap"
+description = "Annual point-to-point with a cap and a 0% floor."
+
+[[case]]
+name = "gain above the cap is capped"
+index_start = "1000"
+index_end = "1120"
+cap = "0.06"
+expected = "0.06"
+
+[[case]]
+name = "gain under the cap is credited in full"
+index_start = "1000"
+index_end = "1040"
+cap = "0.06"
+expected = "0.04"
+
+[[case]]
+name = "loss is floored at zero"
+index_start = "1000"
+index_end = "850"
+cap = "0.06"
+expected = "0"
+
+[[case]]
+name = "a positive floor lifts a loss"
+index_start = "1000"
+index_end = "900"
+cap = "0.06"
+floor = "0.01"
+expected = "0.01"

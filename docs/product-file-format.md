@@ -12,6 +12,10 @@ A published version is never edited. Changing a term means a new version folder.
 Declared rates are the exception: carriers add new rows to `rates.toml` as they
 declare new caps and fixed rates, but never change existing rows.
 
+The tables and keys below are also described as data in
+`src/openpas/registry.py`, which tools (such as a configuration screen) read
+instead of hard-coding the format. A test keeps it in step with the loader.
+
 **Every decimal value is a string** (`"0.06"`, not `0.06`). The loader refuses
 TOML floats because they cannot hold values like 0.1 exactly.
 
