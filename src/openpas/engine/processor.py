@@ -17,7 +17,7 @@ Order of processing on any one date:
 4. Customer transactions effective that day, in the order they were recorded.
 
 [Guess] This ordering is ours; carriers may need to change it, so it is kept in
-one place (``_Run.replay``).
+one place (``ContractRun.replay``).
 """
 
 from __future__ import annotations
@@ -103,7 +103,7 @@ def evaluate(
         )
     if as_of < contract.issue_date:
         raise EngineError(f"as_of {as_of} is before issue date {contract.issue_date}")
-    run = _Run(contract, product, market)
+    run = ContractRun(contract, product, market)
     run.validate_issue()
     run.issue()
     pending = _visible(transactions, known_at)
@@ -124,7 +124,16 @@ def _visible(transactions: list[Transaction], known_at: datetime | None) -> list
     return sorted(live, key=lambda t: (t.effective_date, t.recorded_at, t.id))
 
 
-class _Run:
+class ContractRun:
+    """One contract being processed. ``evaluate`` drives it from issue to a date.
+
+    The public step methods (``issue``, ``charge_rider``, ``anniversary``,
+    ``pay_income``, ``apply``, ``quote``, ``values``) are the engine's building
+    blocks. ``openpas.testing.StepHarness`` calls them one at a time on a
+    prepared state, so a rule can be tested without issuing a policy and
+    replaying its whole history.
+    """
+
     def __init__(self, contract: Contract, product: ProductVersion, market: MarketData) -> None:
         self.c = contract
         self.p = product
@@ -204,37 +213,41 @@ class _Run:
             while queue and queue[0].effective_date == day:
                 todays.append(queue.pop(0))
             if day == candidates[0]:
-                self._monthiversary(day, month)
+                self.monthiversary(day, month)
                 month += 1
             if (
                 s.income is not None
                 and s.status in (Status.INCOME, Status.GUARANTEED_INCOME)
                 and s.income.next_payment == day
             ):
-                self._income_payment(day)
+                self.pay_income(day)
             for t in todays:
                 if s.status.is_closed:
                     raise EngineError(
                         f"Transaction {t.id} on {day} comes after the contract closed ({s.status})"
                     )
-                self._apply(t)
+                self.apply(t)
             if s.status.is_closed and not queue:
                 return
 
     # ------------------------------------------------------- scheduled events
-    def _monthiversary(self, day: date, month: int) -> None:
-        s = self.s
-        if s.status.is_closed:
+    def monthiversary(self, day: date, month: int) -> None:
+        """Month ``month`` since issue: rider charge, then anniversary work every 12th."""
+        if self.s.status.is_closed:
             return
-        av = s.account_value
-        charge = rider.monthly_charge(av, self.p.rider, self.r)
+        self.charge_rider(day)
+        if month % 12 == 0:
+            self.anniversary(day, month // 12)
+
+    def charge_rider(self, day: date) -> None:
+        """Take one monthly rider charge from the AV."""
+        charge = rider.monthly_charge(self.s.account_value, self.p.rider, self.r)
         if charge > ZERO:
             self._deduct(charge)
             self._post(day, "RIDER_CHARGE", charge)
-        if month % 12 == 0:
-            self._anniversary(day, month // 12)
 
-    def _anniversary(self, day: date, year: int) -> None:
+    def anniversary(self, day: date, year: int) -> None:
+        """End of contract year ``year``: credits, renewals, new year, income recalculation."""
         s, p = self.s, self.p
         av_before = s.account_value
         weighted = ZERO
@@ -306,9 +319,11 @@ class _Run:
             else self.r.money(ZERO)
         )
 
-    def _income_payment(self, day: date) -> None:
+    def pay_income(self, day: date) -> None:
+        """Pay the scheduled income payment due on ``day``."""
         s = self.s
-        assert s.income is not None
+        if s.income is None:
+            raise EngineError(f"No income has been elected, so nothing is due on {day}")
         n = FREQUENCIES_PER_YEAR[s.income.frequency]
         payment = self.r.money(s.income.annual_amount / n)
         av = s.account_value
@@ -339,7 +354,8 @@ class _Run:
         )
 
     # ------------------------------------------------------------ transactions
-    def _apply(self, t: Transaction) -> None:
+    def apply(self, t: Transaction) -> None:
+        """Apply one customer transaction."""
         if isinstance(t, Withdrawal):
             self._withdrawal(t)
         elif isinstance(t, FullSurrender):
@@ -500,7 +516,7 @@ class _Run:
             note=f"age {age}, {'joint' if joint else 'single'}, rate {locked}",
         )
         # The first payment is due today; pay it now so it follows the election.
-        self._income_payment(day)
+        self.pay_income(day)
 
     def _death(self, t: ReportDeath) -> None:
         s, day = self.s, t.effective_date

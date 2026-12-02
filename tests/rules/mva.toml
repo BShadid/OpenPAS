@@ -1,0 +1,35 @@
+rule = "mva.factor"
+description = "((1 + i) / (1 + j + spread)) ** (months / 12) - 1"
+places = 6
+
+[[case]]
+name = "rates up 1%, 5 years left"
+issue_rate = "0.03"
+current_rate = "0.04"
+spread = "0"
+months = 60
+expected = "-0.047161"
+
+[[case]]
+name = "rates down 1%, 5 years left"
+issue_rate = "0.04"
+current_rate = "0.03"
+spread = "0"
+months = 60
+expected = "0.049495"
+
+[[case]]
+name = "no adjustment after the surrender period"
+issue_rate = "0.03"
+current_rate = "0.06"
+spread = "0.0025"
+months = 0
+expected = "0"
+
+[[case]]
+name = "REF-006 withdrawal: 2.5% at issue, 3.625% now, 111 months left"
+issue_rate = "0.025"
+current_rate = "0.03625"
+spread = "0.0025"
+months = 111
+expected = "-0.115967"

@@ -25,8 +25,15 @@ dev = ["pytest>=8", "mypy>=1.10", "ruff>=0.5"]
 [project.scripts]
 openpas = "openpas.cli:main"
 
+[project.entry-points.pytest11]
+openpas = "openpas.testing.pytest_plugin"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/openpas"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"products" = "openpas/_examples/products"
+"market-data" = "openpas/_examples/market-data"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -36,6 +43,7 @@ addopts = "-q"
 strict = true
 python_version = "3.11"
 files = ["src"]
+# pytest optionally imports numpy, whose stubs need a newer Python than 3.11.
 
 [tool.ruff]
 line-length = 100

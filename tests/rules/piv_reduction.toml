@@ -1,0 +1,16 @@
+rule = "rider.proportional_reduction"
+description = "Withdrawals and income payments cut the PIV by PIV x amount / AV before."
+
+[[case]]
+name = "10% of the AV cuts 10% of the PIV"
+piv = "120000"
+amount = "10000"
+account_value_before = "100000"
+expected = "12000.00"
+
+[[case]]
+name = "REF-003 first income payment"
+piv = "247200.00"
+amount = "1133.00"
+account_value_before = "201230.99"
+expected = "1391.82"

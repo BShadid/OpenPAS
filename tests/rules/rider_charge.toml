@@ -1,0 +1,14 @@
+rule = "rider.monthly_charge"
+description = "0.7% a year, taken monthly from the AV only, rounded to cents."
+
+[[case]]
+name = "first month on 100,000"
+account_value = "100000"
+charge_annual_rate = "0.007"
+expected = "58.33"
+
+[[case]]
+name = "no charge when the AV is gone"
+account_value = "0"
+charge_annual_rate = "0.007"
+expected = "0"

@@ -1,0 +1,20 @@
+rule = "product.payout_rate"
+description = "Made-up payout table in the example product."
+
+[[case]]
+name = "single life at 66"
+age = 66
+joint = false
+expected = "0.055"
+
+[[case]]
+name = "joint at 75"
+age = 75
+joint = true
+expected = "0.060"
+
+[[case]]
+name = "no rate at 49"
+age = 49
+joint = false
+error = "No payout percentage"
