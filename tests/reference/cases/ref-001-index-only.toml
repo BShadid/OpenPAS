@@ -1,0 +1,76 @@
+title = "Index strategy only, no transactions"
+description = """
+$100,000 single premium, all in the capped point-to-point strategy, held five
+years with no withdrawals. Shows the monthly rider charge, the cap (year 1 and
+year 3 index gains above the cap), the 0% floor (year 2 index loss) and the PIV
+credited at twice the AV's rate. Worked by hand in docs/worked-examples.md.
+"""
+
+[contract]
+id = "REF-001"
+product = "OPAS-FIA-PIV"
+product_version = 1
+issue_date = 2019-01-15
+premium = "100000.00"
+allocation = { PTP_CAP = "1" }
+covered_lives = [{ id = "A", birth_date = 1959-06-01 }]
+
+[[expected]]
+as_of = 2019-01-15
+note = "issue"
+status = "active"
+contract_year = "1"
+account_value = "100000.00"
+protected_income_value = "120000.00"
+surrender_value = "91000.00"
+free_withdrawal_remaining = "10000.00"
+
+[[expected]]
+as_of = 2019-07-15
+note = "six rider charges taken"
+status = "active"
+contract_year = "1"
+account_value = "99650.51"
+protected_income_value = "120000.00"
+surrender_value = "90685.46"
+free_withdrawal_remaining = "10000.00"
+
+[[expected]]
+as_of = 2020-01-15
+note = "year 1: index +12%, capped at 6%"
+status = "active"
+contract_year = "2"
+account_value = "105260.37"
+protected_income_value = "134400.00"
+surrender_value = "96734.28"
+free_withdrawal_remaining = "10526.04"
+
+[[expected]]
+as_of = 2021-01-15
+note = "year 2: index -8%, 0% floor"
+status = "active"
+contract_year = "3"
+account_value = "104525.91"
+protected_income_value = "134400.00"
+surrender_value = "97000.04"
+free_withdrawal_remaining = "10452.59"
+
+[[expected]]
+as_of = 2022-01-15
+note = "year 3: index +4%, under the cap"
+status = "active"
+contract_year = "4"
+account_value = "107948.85"
+protected_income_value = "145153.04"
+surrender_value = "101148.07"
+free_withdrawal_remaining = "10794.89"
+
+[[expected]]
+as_of = 2024-01-15
+note = "year 5: 5.5% cap in force, index -15%"
+status = "active"
+contract_year = "6"
+account_value = "112834.52"
+protected_income_value = "162571.40"
+surrender_value = "107756.97"
+free_withdrawal_remaining = "11283.45"
