@@ -10,7 +10,8 @@
   </div>
   <form method="post" action="/products/{{ info.product_dir }}/{{ info.version }}/draft" class="row">
     <input type="text" name="title" placeholder="What are you changing? (optional)">
-    <button class="btn primary">Start a draft from this version</button>
+    <button class="btn primary">Start a draft (new business only)</button>
+    <a class="btn" href="/products/{{ info.product_dir }}/rates/change">Change rates going forward</a>
   </form>
 </div>
 

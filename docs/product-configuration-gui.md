@@ -16,7 +16,27 @@ openpas-gui --root /srv/openpas --port 8080
 `tests/reference/` (the default is this repository). Drafts are kept in
 `<root>/.openpas/drafts/` unless `--drafts` says otherwise.
 
-## The flow
+## Two kinds of change
+
+Configuration changes are, by default, one of two kinds (owner rule,
+2026-12-02):
+
+| Kind | What it covers | How it works |
+| --- | --- | --- |
+| **Go-forward** | Declared renewal rates (caps and fixed-account rates) and the rider charge | *Change rates going forward* adds new rows to the versions already in force, effective from a future date. A crediting term uses the rate in effect when it starts. A rider charge change applies from each policy's first contract anniversary on or after the effective date (owner decision 2026-12-02), never above the version's `max_charge_annual_rate`; a version without a maximum keeps its charge. |
+| **New business only** | Everything else | A draft published as a new version (below). Only new issues get it; policies already issued keep their version. |
+
+A go-forward change is checked before it is applied. Every effective date
+must be after today, and the rates must load and respect the guaranteed
+minimums. Every test policy on each affected version is run with and without the
+new rates, and the change is refused if any result dated before the effective
+date moves. Applying the change appends the rows to `rates.toml` (existing rows
+are never edited), records it in `products/<code>/<version>/changes/<id>.toml`
+and `.md`, and updates the expected values and stored ledgers of test policies
+whose later results move, with a comment saying why. By default it applies to
+every version in force it can apply to.
+
+## The new-business-only flow
 
 1. **Start a draft** from any published version. The draft is a copy of that
    version's `product.toml` and `rates.toml`, aimed at the next version number.
@@ -26,10 +46,13 @@ openpas-gui --root /srv/openpas --port 8080
    and any problems the extra checks find (an unregistered module, an index
    with no market data, a strategy with no declared rates, a rate that looks
    like a percentage typed as a whole number).
-3. **Validate.** Every reference contract pinned to the base version runs twice,
+3. **Check your changes** (validate). Every reference contract ("test policy") pinned to the base version runs twice,
    on the base version and on the draft, at each date in its case file and over
-   its whole ledger. The report shows the file changes and every value that
-   moves, before and after.
+   its whole ledger. The report lists the settings you changed by their form
+   names (version N-1 vs your draft), shows how many test policies get
+   different results, and for each one lists every result that moves, with
+   amounts formatted and the change in dollars and percent. The exact TOML
+   diff and the differing transaction history entries are one click away.
 4. **Publish.** Needs a fresh validation with nothing blocking, your name and a
    change note. It writes `products/<code>/<N>/` with `product.toml`,
    `rates.toml`, `release.toml` (who, when, why, based on which version) and
@@ -66,10 +89,6 @@ file input usually needs one `Field` there.
   posts from other sites. The publisher's name is typed in. A shared server
   needs single sign-on and probably a maker-checker step (one person
   publishes, another approves).
-* **Declared rates on a published version.** Carriers add new rate rows to a
-  version's `rates.toml` without filing a new version. The GUI doesn't do that
-  yet: today a rate change is a new version. Adding rows in place needs a rule
-  for reference contracts whose future values move.
 * **Copied reference contracts** hold values the engine produced. They freeze
   the reviewed results; they don't independently prove them.
 * The warning limits in `src/openpas/gui/checks.py` (for example a surrender

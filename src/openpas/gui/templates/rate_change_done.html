@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Rates applied{% endblock %}
+{% block content %}
+<h1>The new rates are in place</h1>
+<p class="notice ok">Crediting terms that start on or after the effective dates will use them, for policies in force and new business. Nothing before those dates changed.</p>
+<section class="card">
+  <h2>Files written</h2>
+  <ul>{% for f in files %}<li><code>{{ f }}</code></li>{% endfor %}</ul>
+  <p>Commit these files through your usual review so CI runs the test policies.</p>
+</section>
+<p><a class="btn primary" href="/">All products</a></p>
+{% endblock %}

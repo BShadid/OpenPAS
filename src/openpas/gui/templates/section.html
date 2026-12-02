@@ -15,6 +15,7 @@
 <div>
 <h1>{{ section.title }}{% if section.logic %} <span class="tag logic">logic</span>{% endif %}</h1>
 {% if section.help %}<p class="lead">{{ section.help }}</p>{% endif %}
+{% if section.id in ("rates", "rider_charges") %}<p class="notice">Rates and charges changed here apply to new business only (version {{ draft.target_version }}). To change rates for policies already in force, use <a href="/products/{{ draft.product_dir }}/rates/change">Change rates going forward</a>.</p>{% endif %}
 {% if saved %}<p class="notice ok">Saved to the draft.</p>{% endif %}
 {% if errors %}<p class="notice bad">Nothing was saved. Fix the marked fields.</p>{% endif %}
 {% if errors._rows %}<p class="notice bad">{{ errors._rows }}</p>{% endif %}
