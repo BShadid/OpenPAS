@@ -26,10 +26,13 @@ openpas-gui --root /srv/openpas --port 8080
    and any problems the extra checks find (an unregistered module, an index
    with no market data, a strategy with no declared rates, a rate that looks
    like a percentage typed as a whole number).
-3. **Validate.** Every reference contract pinned to the base version runs twice,
+3. **Check your changes** (validate). Every reference contract ("test policy") pinned to the base version runs twice,
    on the base version and on the draft, at each date in its case file and over
-   its whole ledger. The report shows the file changes and every value that
-   moves, before and after.
+   its whole ledger. The report lists the settings you changed by their form
+   names (version N-1 vs your draft), shows how many test policies get
+   different results, and for each one lists every result that moves, with
+   amounts formatted and the change in dollars and percent. The exact TOML
+   diff and the differing transaction history entries are one click away.
 4. **Publish.** Needs a fresh validation with nothing blocking, your name and a
    change note. It writes `products/<code>/<N>/` with `product.toml`,
    `rates.toml`, `release.toml` (who, when, why, based on which version) and

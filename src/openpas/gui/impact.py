@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import tomllib
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, time
 from pathlib import Path
@@ -20,7 +21,15 @@ from typing import Any
 from openpas.casefile import Case, load_case
 from openpas.engine.processor import EngineError, Result, evaluate
 from openpas.gui.checks import check_product
-from openpas.gui.workspace import Draft, Workspace, try_load
+from openpas.gui.present import (
+    STATUS_LABELS,
+    change,
+    format_value,
+    nice_date,
+    setting_changes,
+    value_label,
+)
+from openpas.gui.workspace import PRODUCT_FILES, Draft, Workspace, try_load
 from openpas.market import MarketData
 from openpas.product.model import ProductVersion
 from openpas.reference import LEDGER_HORIZON, ledger_csv, observed
@@ -58,6 +67,7 @@ class CaseImpact:
     ledger_rows_before: int = 0
     ledger_rows_after: int = 0
     ledger_diff: list[str] = field(default_factory=list)
+    ledger_rows_changed: int = 0  # entries added, removed or different
     error: str | None = None
 
     @property
@@ -87,6 +97,8 @@ class Report:
     warnings: list[str] = field(default_factory=list)
     cases: list[CaseImpact] = field(default_factory=list)
     file_diffs: dict[str, list[str]] = field(default_factory=dict)
+    # Setting changes by section and form label: section, setting, before, after.
+    settings: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def has_changes(self) -> bool:
@@ -103,12 +115,15 @@ class Report:
             reasons.append("The draft is the same as the version it started from.")
         if not self.cases and not self.load_error:
             reasons.append(
-                f"No reference contracts are pinned to version {self.base_version}, "
-                "so the change cannot be checked. Add one in tests/reference/cases/."
+                f"There are no test policies (reference contracts) on version "
+                f"{self.base_version}, so the change can't be checked. "
+                "Add one in tests/reference/cases/."
             )
         for c in self.cases:
             if c.error:
-                reasons.append(f"Reference contract {c.stem} fails on the draft: {c.error}")
+                reasons.append(
+                    f"Test policy {c.contract_id} ({c.title}) fails on the draft: {c.error}"
+                )
         return reasons
 
     @property
@@ -186,10 +201,13 @@ def compare_case(
     impact.ledger_rows_after = len(ledger_after) - 1
     if ledger_before != ledger_after:
         impact.ledger_changed = True
-        diff = difflib.unified_diff(
-            ledger_before, ledger_after, "before", "after", lineterm="", n=0
+        diff = list(
+            difflib.unified_diff(ledger_before, ledger_after, "before", "after", lineterm="", n=0)
         )
-        impact.ledger_diff = list(diff)[:LEDGER_DIFF_LINES]
+        impact.ledger_diff = diff[:LEDGER_DIFF_LINES]
+        removed = sum(1 for line in diff if line.startswith("-") and not line.startswith("---"))
+        added = sum(1 for line in diff if line.startswith("+") and not line.startswith("+++"))
+        impact.ledger_rows_changed = max(removed, added)
     return impact
 
 
@@ -227,6 +245,9 @@ def validate(ws: Workspace, draft: Draft) -> Report:
         created_at=datetime.now().astimezone().replace(microsecond=0).isoformat(),
         file_diffs=file_diffs(base_info.path, draft),
     )
+    before = {n: tomllib.loads((base_info.path / n).read_text()) for n in PRODUCT_FILES}
+    after = {n: draft.data(n) for n in PRODUCT_FILES}
+    report.settings = [asdict(c) for c in setting_changes(before, after)]
     product, error = try_load(draft.path)
     if product is None:
         report.load_error = error
@@ -241,8 +262,9 @@ def validate(ws: Workspace, draft: Draft) -> Report:
         bad = [p for p in c.points if p.base_mismatches]
         if bad:
             report.warnings.append(
-                f"{c.stem} does not match its own expected values on version "
-                f"{draft.base_version} (as of {bad[0].as_of}). The reference suite may be failing."
+                f"Test policy {c.contract_id} ({c.title}) already differs from its expected "
+                f"values on version {draft.base_version} (as of {nice_date(bad[0].as_of)}), "
+                "so the test suite may be failing before this change."
             )
     return report
 
@@ -263,38 +285,52 @@ def saved_report(draft: Draft) -> Report | None:
 
 def markdown(report: Report, author: str = "", note: str = "") -> str:
     """The report as Markdown, stored next to a published version."""
+    base, new = f"Version {report.base_version}", f"Version {report.target_version}"
     lines = [
-        f"# Validation report: {report.product_dir} version {report.target_version}",
+        f"# What changed in {report.product_dir} version {report.target_version}",
         "",
         f"* Based on version {report.base_version}",
-        f"* Validated {report.created_at}",
+        f"* Checked {report.created_at}",
     ]
     if author:
         lines.append(f"* Published by {author}")
     if note:
         lines.append(f"* Change note: {note}")
-    lines += ["", "## Changes to the product files", ""]
+    lines += ["", "## Settings changed", ""]
+    if report.settings:
+        lines += [f"| Section | Setting | {base} | {new} |", "| --- | --- | --- | --- |"]
+        for row in report.settings:
+            lines.append(
+                f"| {row['section']} | {row['setting']} | {row['before']} | {row['after']} |"
+            )
+    else:
+        lines.append("No settings changed.")
+    if report.warnings:
+        lines += ["", "## Warnings", "", *[f"* {w}" for w in report.warnings]]
+    lines += ["", "## Effect on the test policies", ""]
+    lines += ["| Test policy | Result | Results that change |", "| --- | --- | --- |"]
+    for c in report.cases:
+        moved = ", ".join(value_label(k) for k in c.moved) or "-"
+        result = STATUS_LABELS.get(c.status, c.status)
+        lines.append(f"| {c.contract_id}: {c.title} | {result} | {moved} |")
+    for c in report.changed_cases:
+        lines += ["", f"### {c.contract_id}: {c.title}", ""]
+        lines += [f"| Date | Result | {base} | {new} | Change |", "| --- | --- | --- | --- | --- |"]
+        for p in c.points:
+            for k in p.changed:
+                b, a = p.before.get(k, ""), p.after.get(k, "")
+                lines.append(
+                    f"| {nice_date(p.as_of)} | {value_label(k)} | {format_value(k, b)} "
+                    f"| {format_value(k, a)} | {change(k, b, a)} |"
+                )
+        if c.ledger_changed:
+            lines += [
+                "",
+                f"Transaction history to {nice_date(str(LEDGER_HORIZON))}: "
+                f"{c.ledger_rows_changed} of {c.ledger_rows_after} entries differ.",
+            ]
+    lines += ["", "## Exact file changes", ""]
     for name, diff in report.file_diffs.items():
         if diff:
             lines += [f"### {name}", "", "```diff", *diff, "```", ""]
-    if not report.has_changes:
-        lines += ["No changes.", ""]
-    if report.warnings:
-        lines += ["## Warnings", "", *[f"* {w}" for w in report.warnings], ""]
-    lines += ["## Reference contracts", ""]
-    lines += ["| Contract | Result | Values that moved |", "| --- | --- | --- |"]
-    for c in report.cases:
-        lines.append(f"| {c.stem} | {c.status} | {', '.join(c.moved) or '-'} |")
-    for c in report.changed_cases:
-        lines += ["", f"### {c.stem}: {c.title}", ""]
-        lines += ["| As of | Value | Before | After |", "| --- | --- | --- | --- |"]
-        for p in c.points:
-            for k in p.changed:
-                lines.append(f"| {p.as_of} | {k} | {p.before.get(k, '')} | {p.after.get(k, '')} |")
-        if c.ledger_changed:
-            lines.append("")
-            lines.append(
-                f"Ledger to {LEDGER_HORIZON}: {c.ledger_rows_before} rows before, "
-                f"{c.ledger_rows_after} after."
-            )
     return "\n".join(lines) + "\n"

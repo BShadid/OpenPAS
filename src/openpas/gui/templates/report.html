@@ -1,73 +1,100 @@
 {% extends "base.html" %}
 {% from "macros.html" import diff %}
-{% block title %}Validation · draft{% endblock %}
-{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / <a href="/drafts/{{ draft.id }}">{{ draft.title }}</a> / validation</p>{% endblock %}
+{% block title %}Check your changes · draft{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / <a href="/drafts/{{ draft.id }}">{{ draft.title }}</a> / check changes</p>{% endblock %}
 {% block content %}
+{% set old = "Version " ~ report.base_version %}
+{% set new = "Your draft" %}
 <div class="head">
   <div>
-    <h1>Validation report</h1>
-    <p class="lead">Draft of version {{ report.target_version }} compared with version {{ report.base_version }}, run {{ report.created_at }}.</p>
+    <h1>Check your changes before publishing</h1>
+    <p class="lead">Your draft will become version {{ report.target_version }}. We ran each test policy on {{ old | lower }} and on your draft and compared the results. Checked {{ report.created_at[:16].replace("T", " at ") }}.</p>
   </div>
-  <form method="post" action="/drafts/{{ draft.id }}/validate"><button class="btn">Run again</button></form>
+  <form method="post" action="/drafts/{{ draft.id }}/validate"><button class="btn">Check again</button></form>
 </div>
 
-{% if not current %}<p class="notice warn">The draft has changed since this report was made. Run it again before publishing.</p>{% endif %}
-{% if report.ok %}
-  <p class="notice ok">Nothing blocks publishing. {{ report.changed_cases | length }} of {{ report.cases | length }} reference contracts change; review them below.</p>
-{% else %}
-  <div class="notice bad"><strong>This draft can't be published yet:</strong><ul>{% for b in report.blocking %}<li>{{ b }}</li>{% endfor %}</ul></div>
+{% set affected = report.changed_cases | length %}
+<div class="tiles">
+  <div class="tile"><span class="big">{{ report.settings | length }}</span><span>setting{{ "s" if report.settings | length != 1 }} changed</span></div>
+  <div class="tile"><span class="big">{{ affected }} of {{ report.cases | length }}</span><span>test policies get different results</span></div>
+  <div class="tile {{ 'good' if report.ok and current else 'bad' }}"><span class="big">{{ "Yes" if report.ok and current else "No" }}</span><span>ready to publish</span></div>
+</div>
+
+{% if not current %}<p class="notice warn">You edited the draft after this check. Check again before publishing.</p>{% endif %}
+{% if not report.ok %}
+  <div class="notice bad"><strong>Fix these before publishing:</strong><ul>{% for b in report.blocking %}<li>{{ b }}</li>{% endfor %}</ul></div>
 {% endif %}
 {% for w in report.warnings %}<p class="notice warn">{{ w }}</p>{% endfor %}
 
 <section class="card">
-  <h2>What changed in the product files</h2>
-  {% for name, lines in report.file_diffs.items() %}{% if lines %}{{ diff(lines) }}{% endif %}{% endfor %}
-  {% if not report.has_changes %}<p class="muted">No changes.</p>{% endif %}
+  <h2>1. Settings you changed</h2>
+  {% if report.settings %}
+  <div class="scroll"><table class="list">
+    <thead><tr><th>Section</th><th>Setting</th><th>{{ old }}</th><th>{{ new }}</th></tr></thead>
+    <tbody>
+    {% for c in report.settings %}
+      <tr><td>{% if loop.first or report.settings[loop.index0 - 1].section != c.section %}{{ c.section }}{% endif %}</td><td>{{ c.setting }}</td><td class="was">{{ c.before }}</td><td class="now">{{ c.after }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">No settings changed.</p>{% endif %}
+  {% if report.has_changes %}
+  <details><summary>Show the exact changes to the product files</summary>
+    {% for name, lines in report.file_diffs.items() %}{% if lines %}{{ diff(lines) }}{% endif %}{% endfor %}
+  </details>
+  {% endif %}
 </section>
 
 <section class="card">
-  <h2>Reference contracts, before and after</h2>
-  <table class="list">
-    <thead><tr><th>Contract</th><th>Result</th><th>Values that moved</th><th>Ledger</th></tr></thead>
+  <h2>2. Effect on the test policies</h2>
+  <p class="muted">Test policies (also called reference contracts) are sample policies with a known history of withdrawals, income and claims. Each one was run on {{ old | lower }} and on your draft.</p>
+  <div class="scroll"><table class="list">
+    <thead><tr><th>Test policy</th><th>Result</th><th>What changes</th><th>Transaction history</th></tr></thead>
     <tbody>
     {% for c in report.cases %}
       <tr>
-        <td><a href="#{{ c.stem }}">{{ c.stem }}</a><br><span class="muted small">{{ c.title }}</span></td>
-        <td><span class="tag {{ c.status }}">{{ c.status }}</span></td>
-        <td>{{ c.moved | join(", ") or "-" }}</td>
-        <td>{% if c.error %}-{% elif c.ledger_changed %}{{ c.ledger_rows_before }} → {{ c.ledger_rows_after }} rows, changed{% else %}same{% endif %}</td>
+        <td>{% if c.status != "unchanged" %}<a href="#{{ c.stem }}">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}<br><span class="muted small">{{ c.contract_id }}</span></td>
+        <td><span class="tag {{ c.status }}">{{ status_labels[c.status] }}</span></td>
+        <td>{% for k in c.moved %}{{ value_label(k) }}{% if not loop.last %}, {% endif %}{% else %}<span class="muted">Nothing</span>{% endfor %}</td>
+        <td>{% if c.error %}-{% elif c.ledger_changed %}{{ c.ledger_rows_changed }} of {{ c.ledger_rows_after }} entries differ{% else %}Same{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </section>
 
 {% for c in report.cases if c.status != "unchanged" %}
 <section class="card" id="{{ c.stem }}">
-  <h2>{{ c.stem }}: {{ c.title }}</h2>
+  <h3 class="policy">{{ c.title }} <span class="muted small">{{ c.contract_id }}</span></h3>
   {% if c.error %}<p class="notice bad">{{ c.error }}</p>{% else %}
-  <table class="list compact">
-    <thead><tr><th>As of</th><th>Value</th><th class="num">Before</th><th class="num">After</th></tr></thead>
+  <div class="scroll"><table class="list compact results">
+    <thead><tr><th>Date</th><th>Result</th><th class="num">{{ old }}</th><th class="num">{{ new }}</th><th class="num">Change</th></tr></thead>
     <tbody>
-    {% for p in c.points %}{% for k in p.changed %}
-      <tr><td>{{ p.as_of }}{% if p.note and loop.first %}<br><span class="muted small">{{ p.note }}</span>{% endif %}</td><td>{{ k }}</td><td class="num">{{ p.before.get(k, "") }}</td><td class="num">{{ p.after.get(k, "") }}</td></tr>
+    {% for p in c.points if p.changed %}{% for k in p.changed %}
+      <tr {% if loop.first %}class="group"{% endif %}>
+        <td>{% if loop.first %}{{ nice_date(p.as_of) }}{% if p.note %}<br><span class="muted small">{{ p.note }}</span>{% endif %}{% endif %}</td>
+        <td>{{ value_label(k) }}</td>
+        <td class="num was">{{ format_value(k, p.before.get(k, "")) }}</td>
+        <td class="num now">{{ format_value(k, p.after.get(k, "")) }}</td>
+        <td class="num delta">{{ change(k, p.before.get(k, ""), p.after.get(k, "")) }}</td>
+      </tr>
     {% endfor %}{% endfor %}
     </tbody>
-  </table>
-  {% if c.ledger_changed %}<details><summary>Ledger lines that differ (first {{ c.ledger_diff | length }})</summary>{{ diff(c.ledger_diff) }}</details>{% endif %}
+  </table></div>
+  {% if c.ledger_changed %}<details><summary>Show the transaction history entries that differ</summary>{{ diff(c.ledger_diff) }}</details>{% endif %}
   {% endif %}
 </section>
 {% endfor %}
 
 {% if report.ok and current %}
 <section class="card publish" id="publish">
-  <h2>Publish as version {{ report.target_version }}</h2>
-  <p>This writes a new, locked version folder. Version {{ report.base_version }} and the contracts on it are not changed. Nothing is committed to git; commit the new files through your usual review.</p>
+  <h2>3. Publish as version {{ report.target_version }}</h2>
+  <p>This creates version {{ report.target_version }} as a new, locked version. Version {{ report.base_version }} and the policies already issued on it don't change. Nothing is committed to git, so commit the new files through your usual review.</p>
   {% if publish_error %}<p class="notice bad">{{ publish_error }}</p>{% endif %}
   <form method="post" action="/drafts/{{ draft.id }}/publish">
     <div class="field"><label>Your name</label><div><input type="text" name="author" value="{{ author or '' }}" required></div></div>
-    <div class="field"><label>Change note</label><div><textarea name="note" rows="3" required placeholder="What changed and why">{{ note or '' }}</textarea></div></div>
-    <div class="field"><label>Reference contracts</label><div><label class="inline"><input type="checkbox" name="add_cases" checked> Copy the {{ report.cases | length }} reference contracts to version {{ report.target_version }}, with the after values above as their expected values</label></div></div>
+    <div class="field"><label>What changed and why</label><div><textarea name="note" rows="3" required placeholder="For example: raise the PIV bonus to 25% for new business from March">{{ note or '' }}</textarea></div></div>
+    <div class="field"><label>Test policies</label><div><label class="inline"><input type="checkbox" name="add_cases" checked> Add copies of these {{ report.cases | length }} test policies for version {{ report.target_version }}, expecting the results shown above</label></div></div>
     <div class="actions"><button class="btn primary">Publish version {{ report.target_version }}</button></div>
   </form>
 </section>

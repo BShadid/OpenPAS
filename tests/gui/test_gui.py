@@ -176,8 +176,11 @@ def test_full_flow_publishes_a_new_locked_version(client: TestClient, ws: Worksp
     draft_url = _new_draft(client)
     client.post(f"{draft_url}/sections/rider", data=_rider_form(piv_bonus="0.25"))
     r = client.post(f"{draft_url}/validate")
-    assert r.status_code == 200 and "Nothing blocks publishing" in r.text
-    assert "120000.00" in r.text and "125000.00" in r.text  # PIV before and after
+    assert r.status_code == 200 and "Fix these before publishing" not in r.text
+    # Plain-language report: setting by its label, values formatted, a change column.
+    assert "PIV bonus" in r.text and "25% (0.25)" in r.text
+    assert "Protected Income Value (PIV)" in r.text
+    assert "120,000.00" in r.text and "125,000.00" in r.text and "+5,000.00 (+4.17%)" in r.text
 
     # Publishing needs a name and a note.
     r = client.post(f"{draft_url}/publish", data={"author": "", "note": "x", "add_cases": "on"})
@@ -265,3 +268,58 @@ def test_raw_editor_refuses_invalid_toml(client: TestClient, ws: Workspace) -> N
     )
     assert r.status_code == 400 and "Nothing was saved" in r.text
     assert ws.drafts()[0].text("product.toml") == original
+
+
+def test_setting_changes_use_form_labels() -> None:
+    from openpas.gui.present import setting_changes
+
+    product = {
+        "product": {"code": "X", "version": 1, "name": "n"},
+        "rider": {
+            "piv_bonus": "0.20",
+            "payout_rates": [{"min_age": 50, "max_age": 59, "single": "0.04", "joint": "0.035"}],
+        },
+        "surrender_charges": {"by_contract_year": ["0.10", "0.09"]},
+    }
+    changed = {
+        "product": {"code": "X", "version": 2, "name": "n"},
+        "rider": {
+            "piv_bonus": "0.25",
+            "payout_rates": [
+                {"min_age": 50, "max_age": 59, "single": "0.045", "joint": "0.035"},
+                {"min_age": 60, "max_age": 89, "single": "0.05", "joint": "0.045"},
+            ],
+        },
+        "surrender_charges": {"by_contract_year": ["0.10", "0.08"]},
+        "mva": {"enabled": True, "spread": "0.0025"},
+    }
+    rates = {"rate": []}
+    got = {
+        (c.section, c.setting): (c.before, c.after)
+        for c in setting_changes(
+            {"product.toml": product, "rates.toml": rates},
+            {"product.toml": changed, "rates.toml": rates},
+        )
+    }
+    assert got[("Income rider", "PIV bonus")] == ("20% (0.20)", "25% (0.25)")
+    assert got[("Surrender charges", "Year 2")] == ("9% (0.09)", "8% (0.08)")
+    assert got[("Payout percentages", "Ages 50 to 59: Single life")] == (
+        "4% (0.04)",
+        "4.5% (0.045)",
+    )
+    assert ("Payout percentages", "Ages 60 to 89 (added)") in got
+    assert got[("Market Value Adjustment", "Section")] == ("Not included", "Included")
+    assert not any(k[1] == "Version" for k in got)
+
+
+def test_value_formatting() -> None:
+    from openpas.gui.present import change, format_value, nice_date
+
+    assert format_value("account_value", "150947.46") == "150,947.46"
+    assert format_value("locked_payout_rate", "0.055") == "5.5%"
+    assert format_value("next_income_date", "2023-03-15") == "Mar 15, 2023"
+    assert format_value("annual_income", "") == "-"
+    assert change("account_value", "100.00", "90.00") == "-10.00 (-10.00%)"
+    assert change("locked_payout_rate", "0.05", "0.055") == "+50 bp"
+    assert change("status", "active", "surrendered") == ""
+    assert nice_date("2019-07-15") == "Jul 15, 2019"

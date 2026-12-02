@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.datastructures import FormData
 
-from openpas.gui import catalog, schema
+from openpas.gui import catalog, present, schema
 from openpas.gui.checks import check_product
 from openpas.gui.impact import save_report, saved_report, validate
 from openpas.gui.publish import publish
@@ -44,6 +44,13 @@ def create_app(settings: Settings) -> FastAPI:
     ws = Workspace(settings)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.globals["kinds"] = catalog.KINDS
+    templates.env.globals.update(
+        status_labels=present.STATUS_LABELS,
+        value_label=present.value_label,
+        format_value=present.format_value,
+        change=present.change,
+        nice_date=present.nice_date,
+    )
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     @app.middleware("http")
