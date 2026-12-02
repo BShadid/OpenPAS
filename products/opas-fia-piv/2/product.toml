@@ -53,6 +53,7 @@ module = "piv_lifetime_income@1"
 piv_bonus = "0.20"                                  # [Confirmed] PIV = premium x 1.20
 piv_credit_multiplier = "2.0"                       # [Confirmed] PIV rate = AV rate x 2.0
 charge_annual_rate = "0.007"                        # [Confirmed] 0.7% a year, 1/12 monthly
+max_charge_annual_rate = "0.015"                    # [Made up] guaranteed maximum; rates.toml [[rider_charge]] rows may change the charge up to this
 min_election_age = 50                               # [Confirmed] on or after 50th birthday
 max_election_age = 90                               # [Confirmed] before 90th birthday
 death_piv_wait_years = 5                            # [Confirmed]

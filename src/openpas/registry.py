@@ -201,6 +201,17 @@ MODULES: dict[str, ModuleSpec] = {
                     default=False,
                     required=False,
                 ),
+                Parameter(
+                    "max_charge_annual_rate",
+                    "decimal",
+                    "Guaranteed maximum rider charge a year. Without it the charge can "
+                    "never change; with it, rates.toml [[rider_charge]] rows may raise "
+                    "or lower the charge up to this maximum",
+                    "rate",
+                    required=False,
+                    minimum=ZERO,
+                    maximum=ONE,
+                ),
             ),
             implementation=None,
         ),
@@ -317,6 +328,45 @@ PRODUCT_SECTIONS: tuple[Section, ...] = (
                 "Python decimal rounding mode",
                 default="ROUND_HALF_UP",
                 choices=("ROUND_HALF_UP", "ROUND_HALF_EVEN", "ROUND_DOWN", "ROUND_UP"),
+            ),
+        ),
+        optional=True,
+    ),
+)
+
+
+# Repeated tables in rates.toml. Rows are only ever appended; each takes effect
+# for terms or contract years starting on or after its effective date.
+RATES_SECTIONS: tuple[Section, ...] = (
+    Section(
+        "rate",
+        "Declared crediting rates",
+        "A new cap or fixed rate for crediting terms starting on or after effective_from. "
+        "The keys under `parameters` are the strategy module's declared_rate_parameters.",
+        (
+            Parameter("strategy", "string", "Strategy id from product.toml"),
+            Parameter("effective_from", "date", "First term start date it applies to"),
+            Parameter(
+                "parameters", "string", "Inline table of the module's declared-rate parameters"
+            ),
+        ),
+    ),
+    Section(
+        "rider_charge",
+        "Rider charge changes",
+        "A new annual rider charge for policies already in force and for new ones. It "
+        "applies from each contract's first anniversary on or after effective_from, and "
+        "to contracts issued on or after it. Needs [rider] max_charge_annual_rate; rows "
+        "above that maximum are refused.",
+        (
+            Parameter("effective_from", "date", "Contract years starting on or after this date"),
+            Parameter(
+                "annual_rate",
+                "decimal",
+                "Rider charge a year, taken monthly",
+                "rate",
+                minimum=ZERO,
+                maximum=ONE,
             ),
         ),
         optional=True,

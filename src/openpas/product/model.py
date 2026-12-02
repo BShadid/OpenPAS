@@ -48,6 +48,14 @@ class RateDeclaration:
 
 
 @dataclass(frozen=True)
+class RiderChargeDeclaration:
+    """A new rider charge rate for in-force and new contracts, from a date."""
+
+    effective_from: date
+    annual_rate: Decimal
+
+
+@dataclass(frozen=True)
 class PayoutBand:
     min_age: int
     max_age: int  # inclusive
@@ -69,6 +77,23 @@ class RiderTerms:
     # Product options for how scheduled income interacts with the PIV.
     income_payments_reduce_piv: bool = True
     income_never_decreases: bool = False
+    # Guaranteed maximum rider charge. None means the charge can never change.
+    max_charge_annual_rate: Decimal | None = None
+    # Declared changes to the charge (rates.toml [[rider_charge]]), oldest first.
+    charge_declarations: tuple[RiderChargeDeclaration, ...] = ()
+
+    def charge_rate_for_year_starting(self, year_start: date) -> Decimal:
+        """Charge rate for a contract year that starts on ``year_start``.
+
+        A declared change applies from each contract's first anniversary on or
+        after its effective date (and to contracts issued on or after it), the
+        same way a new crediting term picks up a newly declared cap.
+        """
+        rate = self.charge_annual_rate
+        for decl in self.charge_declarations:
+            if decl.effective_from <= year_start:
+                rate = decl.annual_rate
+        return rate
 
     def payout_rate(self, age: int, joint: bool) -> Decimal:
         for band in self.payout_bands:
