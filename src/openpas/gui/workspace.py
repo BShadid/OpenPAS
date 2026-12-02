@@ -46,6 +46,7 @@ class Settings:
     cases_dir: Path
     ledgers_dir: Path
     drafts_dir: Path
+    rate_changes_dir: Path
 
     @classmethod
     def from_root(cls, root: str | Path, drafts_dir: str | Path | None = None) -> Settings:
@@ -57,6 +58,11 @@ class Settings:
             cases_dir=root / "tests" / "reference" / "cases",
             ledgers_dir=root / "tests" / "reference" / "ledgers",
             drafts_dir=Path(drafts_dir) if drafts_dir else root / ".openpas" / "drafts",
+            rate_changes_dir=(
+                Path(drafts_dir).parent / "rate-changes"
+                if drafts_dir
+                else root / ".openpas" / "rate-changes"
+            ),
         )
 
 

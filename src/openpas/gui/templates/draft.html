@@ -4,11 +4,11 @@
 {% block content %}
 <div class="head">
   <div>
-    <h1>{{ draft.title }} <span class="tag draft">draft of version {{ draft.target_version }}</span></h1>
-    <p class="lead">Started from version {{ draft.base_version }} on {{ draft.meta.created_at }}. Nothing here affects contracts until it is validated and published.</p>
+    <h1>{{ draft.title }} <span class="tag draft">draft of version {{ draft.target_version }}</span> <span class="tag newbiz">new business only</span></h1>
+    <p class="lead">Started from version {{ draft.base_version }} on {{ draft.meta.created_at }}. When published, this becomes version {{ draft.target_version }}, which only new issues get; policies already issued keep their version. To change rates for policies in force, use <a href="/products/{{ draft.product_dir }}/rates/change">Change rates going forward</a> instead.</p>
   </div>
   <div class="row">
-    <form method="post" action="/drafts/{{ draft.id }}/validate"><button class="btn primary">Validate against reference contracts</button></form>
+    <form method="post" action="/drafts/{{ draft.id }}/validate"><button class="btn primary">Check against the test policies</button></form>
     {% if report %}<a class="btn" href="/drafts/{{ draft.id }}/report">Last report{% if not report_current %} (out of date){% endif %}</a>{% endif %}
   </div>
 </div>

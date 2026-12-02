@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "macros.html" import input %}
+{% block title %}Change rates for policies in force{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / {{ code }} / change rates going forward</p>{% endblock %}
+{% block content %}
+<h1>Change rates going forward <span class="tag goforward">go-forward</span></h1>
+<p class="lead">New declared rates for policies already in force and for new business. A rate applies to crediting terms that start on or after its effective date, so terms already under way keep their rates. Existing rate rows are never changed.</p>
+{% if errors._rows %}<p class="notice bad">{{ errors._rows }}</p>{% elif errors %}<p class="notice bad">Fix the marked fields.</p>{% endif %}
+
+<form method="post">
+<section class="card">
+  <h2>1. New rates</h2>
+  <div class="scroll">
+  <table class="rows" data-rows>
+    <thead><tr>{% for f in fields %}<th>{{ f.label if not f.key.startswith("parameters.") else f.label | capitalize }}</th>{% endfor %}<th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% set i = loop.index0 %}
+      <tr>
+        {% for f in fields %}<td>{{ input(f, i ~ "." ~ f.key, r[f.key], choices, errors.get(i ~ "." ~ f.key)) }}</td>{% endfor %}
+        <td><input type="hidden" name="_row" value="{{ i }}"><button type="button" class="btn small ghost" data-remove>Remove</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <template data-row-template>
+    <tr>
+      {% for f in fields %}<td>{{ input(f, "__i__." ~ f.key, "", choices) }}</td>{% endfor %}
+      <td><input type="hidden" name="_row" value="__i__"><button type="button" class="btn small ghost" data-remove>Remove</button></td>
+    </tr>
+  </template>
+  <p><button type="button" class="btn small" data-add>Add a rate</button></p>
+  <p class="help">Fill in the rate each strategy's crediting method uses:
+    {% for id, method in strategies.items() %}{{ id }} takes <strong>{{ modules[method].declared_parameters | join(", ") if modules.get(method) else "?" }}</strong>{% if not loop.last %}; {% endif %}{% endfor %}.
+    Write rates as fractions: 5.25% is 0.0525.</p>
+</section>
+
+<section class="card">
+  <h2>2. Versions it applies to</h2>
+  <p class="muted">By default a go-forward rate applies to every version in force that has the strategy.</p>
+  {% for v in versions %}
+    <label class="inline"><input type="checkbox" name="versions" value="{{ v.version }}" {% if v.version in chosen %}checked{% endif %}> Version {{ v.version }}</label>
+  {% endfor %}
+</section>
+
+<div class="actions"><button class="btn primary">Check the effect</button> <a class="btn ghost" href="/">Cancel</a></div>
+</form>
+
+<details class="card"><summary>Latest declared rates now</summary>
+  <table class="list compact">
+    <thead><tr><th>Version</th><th>Strategy</th><th>Effective from</th><th>Rate</th></tr></thead>
+    <tbody>{% for c in current %}<tr><td>{{ c.version }}</td><td>{{ c.strategy }}</td><td>{{ c.from }}</td><td>{{ c.values }}</td></tr>{% endfor %}</tbody>
+  </table>
+</details>
+{% endblock %}

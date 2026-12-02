@@ -7,7 +7,7 @@
 {% set new = "Your draft" %}
 <div class="head">
   <div>
-    <h1>Check your changes before publishing</h1>
+    <h1>Check your changes before publishing <span class="tag newbiz">new business only</span></h1>
     <p class="lead">Your draft will become version {{ report.target_version }}. We ran each test policy on {{ old | lower }} and on your draft and compared the results. Checked {{ report.created_at[:16].replace("T", " at ") }}.</p>
   </div>
   <form method="post" action="/drafts/{{ draft.id }}/validate"><button class="btn">Check again</button></form>

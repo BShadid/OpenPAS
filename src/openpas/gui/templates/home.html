@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Products</h1>
-<p class="lead">Published versions are locked: contracts issued on them keep their terms. To change a product, start a draft from a version, edit it, check it against the reference contracts and publish it as the next version.</p>
+<p class="lead">Published versions are locked: contracts issued on them keep their terms. A change is one of two kinds.</p>
+<div class="kinds">
+  <div class="card"><h2><span class="tag goforward">go-forward</span> Rate changes</h2><p class="muted">New declared caps and fixed rates for policies already in force and new business, from a future effective date. Start with <em>Change rates going forward</em> below.</p></div>
+  <div class="card"><h2><span class="tag newbiz">new business only</span> Everything else</h2><p class="muted">Start a draft from a version, edit it, check it against the test policies and publish it as the next version. Only new issues get it.</p></div>
+</div>
 
 {% if drafts %}
 <section class="card">
@@ -24,7 +28,8 @@
 
 {% for pdir, versions in products %}
 <section class="card">
-  <h2>{{ versions[-1].code if versions else pdir }}</h2>
+  <div class="head"><h2>{{ versions[-1].code if versions else pdir }}</h2>
+    <a class="btn" href="/products/{{ pdir }}/rates/change">Change rates going forward</a></div>
   <table class="list">
     <thead><tr><th>Version</th><th>Name</th><th>Published</th><th>Change</th><th></th></tr></thead>
     <tbody>

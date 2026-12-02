@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import tomllib
 from collections.abc import Awaitable, Callable
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -23,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.datastructures import FormData
 
-from openpas.gui import catalog, present, schema
+from openpas.gui import catalog, goforward, present, schema
 from openpas.gui.checks import check_product
 from openpas.gui.impact import save_report, saved_report, validate
 from openpas.gui.publish import publish
@@ -50,6 +51,7 @@ def create_app(settings: Settings) -> FastAPI:
         format_value=present.format_value,
         change=present.change,
         nice_date=present.nice_date,
+        percent_text=goforward.percent_text,
     )
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
@@ -337,6 +339,107 @@ def create_app(settings: Settings) -> FastAPI:
     def delete(draft_id: str) -> Response:
         ws.delete_draft(draft_id)
         return RedirectResponse("/", status_code=303)
+
+    # ------------------------------------------------- go-forward rate changes
+
+    def rate_form_context(product_dir: str) -> dict[str, Any]:
+        versions = [v for v in ws.versions(product_dir) if not v.error]
+        strategies: dict[str, str] = {}
+        current: list[dict[str, Any]] = []
+        for v in versions:
+            data = tomllib.loads((v.path / "product.toml").read_text())
+            rates = tomllib.loads((v.path / "rates.toml").read_text()).get("rate", [])
+            for st in data.get("strategies", []):
+                strategies.setdefault(str(st["id"]), str(st["method"]))
+                rows = [r for r in rates if r["strategy"] == st["id"]]
+                if rows:
+                    latest = max(rows, key=lambda r: r["effective_from"])
+                    current.append(
+                        {
+                            "version": v.version,
+                            "strategy": st["id"],
+                            "from": present.nice_date(latest["effective_from"].isoformat()),
+                            "values": ", ".join(
+                                f"{k} {present.percent(Decimal(str(val)))}"
+                                for k, val in latest["parameters"].items()
+                            ),
+                        }
+                    )
+        section = schema.SECTIONS_BY_ID["rates"]
+        return {
+            "product_dir": product_dir,
+            "code": versions[-1].code if versions else product_dir.upper(),
+            "versions": versions,
+            "strategies": strategies,
+            "modules": {m.name: m for m in catalog.modules()},
+            "current": current,
+            "fields": schema.fields_for(section, catalog.declared_parameters()),
+            "choices": {"strategy": list(strategies)},
+        }
+
+    @app.get("/products/{product_dir}/rates/change", response_class=HTMLResponse)
+    def rate_change_form(request: Request, product_dir: str) -> Response:
+        ctx = rate_form_context(product_dir)
+        ctx.update(
+            rows=[{f.key: "" for f in ctx["fields"]}],
+            chosen=[v.version for v in ctx["versions"]],
+            errors={},
+        )
+        return page(request, "rate_change_form.html", ctx)
+
+    @app.post("/products/{product_dir}/rates/change", response_class=HTMLResponse)
+    async def rate_change_check(request: Request, product_dir: str) -> Response:
+        ctx = rate_form_context(product_dir)
+        form: FormData = await request.form()
+        section = schema.SECTIONS_BY_ID["rates"]
+        shown, parsed, errors = schema.parse_form(
+            section, ctx["fields"], lambda n: list(form.getlist(n)), ctx["choices"]
+        )
+        chosen = [int(str(v)) for v in form.getlist("versions") if str(v).isdigit()]
+        if errors or not parsed:
+            ctx.update(rows=shown.rows or [{f.key: "" for f in ctx["fields"]}], chosen=chosen)
+            ctx["errors"] = errors or {"_rows": "Add at least one rate."}
+            return page(request, "rate_change_form.html", ctx, status_code=400)
+        rows = [
+            goforward.RateRow(
+                strategy=str(r["strategy"]),
+                effective_from=r["effective_from"].isoformat(),
+                parameters={
+                    k.split(".", 1)[1]: str(v)
+                    for k, v in r.items()
+                    if k.startswith("parameters.") and v is not None
+                },
+            )
+            for r in parsed
+            if isinstance(r, dict)
+        ]
+        plan = goforward.check(ws, product_dir, chosen, rows)
+        goforward.save(ws, plan)
+        return RedirectResponse(f"/rate-changes/{plan.id}", status_code=303)
+
+    @app.get("/rate-changes/{plan_id}", response_class=HTMLResponse)
+    def rate_change_report(request: Request, plan_id: str) -> Response:
+        plan = goforward.load(ws, plan_id)
+        return page(request, "rate_change.html", {"plan": plan})
+
+    @app.post("/rate-changes/{plan_id}/apply", response_class=HTMLResponse)
+    def rate_change_apply(
+        request: Request, plan_id: str, author: str = Form(""), note: str = Form("")
+    ) -> Response:
+        try:
+            applied = goforward.apply(ws, plan_id, author, note)
+        except WorkspaceError as exc:
+            plan = goforward.load(ws, plan_id)
+            ctx = {"plan": plan, "apply_error": str(exc), "author": author, "note": note}
+            return page(request, "rate_change.html", ctx, status_code=400)
+        files = [str(p.relative_to(ws.s.root)) for p in applied.files]
+        return page(request, "rate_change_done.html", {"plan": applied.plan, "files": files})
+
+    @app.post("/rate-changes/{plan_id}/discard")
+    def rate_change_discard(plan_id: str) -> Response:
+        plan = goforward.load(ws, plan_id)
+        goforward.discard(ws, plan_id)
+        return RedirectResponse(f"/products/{plan.product_dir}/rates/change", status_code=303)
 
     @app.get("/modules", response_class=HTMLResponse)
     def modules(request: Request) -> Response:

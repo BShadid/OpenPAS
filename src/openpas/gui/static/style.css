@@ -119,3 +119,8 @@ table.results tr.group td { border-top: 2px solid var(--line); }
 h3.policy { font-size: 1.05rem; margin: 0 0 8px; }
 details > summary { cursor: pointer; color: var(--accent); margin-top: 10px; }
 @media (max-width: 760px) { .tiles { grid-template-columns: 1fr; } }
+.tag.goforward { background: var(--accent-soft); color: var(--accent); }
+.tag.newbiz { background: var(--logic-soft); color: var(--logic); }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.kinds .card { margin: 0; }
+@media (max-width: 760px) { .kinds { grid-template-columns: 1fr; } }

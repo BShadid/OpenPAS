@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Check rate change{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / <a href="/products/{{ plan.product_dir }}/rates/change">change rates going forward</a> / check</p>{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Check the rate change before applying it <span class="tag goforward">go-forward</span></h1>
+    <p class="lead">We ran each test policy on its version with and without the new rates. A go-forward change may only change results from its effective date on. Checked {{ plan.created_at[:16].replace("T", " at ") }}.</p>
+  </div>
+</div>
+
+<div class="tiles">
+  <div class="tile"><span class="big">{{ plan.rows | length }}</span><span>rate{{ "s" if plan.rows | length != 1 }} to add</span></div>
+  <div class="tile"><span class="big">{{ plan.versions | selectattr("rows") | list | length }}</span><span>version{{ "s" if plan.versions | selectattr("rows") | list | length != 1 }} in force affected</span></div>
+  <div class="tile {{ 'good' if plan.ok else 'bad' }}"><span class="big">{{ "Yes" if plan.ok else "No" }}</span><span>safe to apply</span></div>
+</div>
+
+{% if not plan.ok %}
+  <div class="notice bad"><strong>This change can't be applied:</strong><ul>{% for b in plan.blocking %}<li>{{ b }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+{% for v in plan.versions %}
+<section class="card">
+  <h2>Version {{ v.version }}</h2>
+  {% if not v.rows %}<p class="muted">Not affected: it has none of these strategies.</p>{% else %}
+  {% for w in v.warnings %}<p class="notice warn">{{ w }}</p>{% endfor %}
+  <table class="list">
+    <thead><tr><th>Strategy</th><th>Effective from</th><th>Rate before</th><th>New rate</th></tr></thead>
+    <tbody>
+    {% for r in v.rows %}
+      <tr><td>{{ r.strategy }}</td><td>{{ nice_date(r.effective_from) }}</td><td class="was">{{ v.current.get(r.strategy, "-") }}</td>
+        <td class="now">{% for k, val in r.parameters.items() %}{{ k }} {{ percent_text(val) }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if v.skipped %}<p class="muted small">Skipped here (no such strategy): {{ v.skipped | join(", ") }}</p>{% endif %}
+
+  <h3>Effect on the test policies</h3>
+  {% if v.cases and not v.retroactive and not v.errors %}
+    <p class="notice ok">Nothing dated before {{ nice_date(v.earliest) }} changes for any test policy.</p>
+  {% endif %}
+  {% if v.cases %}
+  <table class="list">
+    <thead><tr><th>Test policy</th><th>Result</th><th>What changes from {{ nice_date(v.earliest) }} on</th></tr></thead>
+    <tbody>
+    {% for c in v.cases %}
+      <tr>
+        <td>{{ c.title }}<br><span class="muted small">{{ c.contract_id }}</span></td>
+        <td><span class="tag {{ 'error' if c.changed_before_cutoff else c.status }}">{{ "Changes the past" if c.changed_before_cutoff else status_labels[c.status] }}</span></td>
+        <td>{% for k in c.moved %}{{ value_label(k) }}{% if not loop.last %}, {% endif %}{% else %}{% if c.ledger_changed %}Later transaction history only ({{ c.ledger_rows_changed }} entries){% else %}<span class="muted">Nothing</span>{% endif %}{% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for c in v.changed_cases if c.points | selectattr("changed") | list %}
+  <details><summary>{{ c.title }} ({{ c.contract_id }}): results that change</summary>
+    <div class="scroll"><table class="list compact results">
+      <thead><tr><th>Date</th><th>Result</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th></tr></thead>
+      <tbody>
+      {% for p in c.points if p.changed %}{% for k in p.changed %}
+        <tr {% if loop.first %}class="group"{% endif %}><td>{% if loop.first %}{{ nice_date(p.as_of) }}{% endif %}</td><td>{{ value_label(k) }}</td>
+          <td class="num was">{{ format_value(k, p.before.get(k, "")) }}</td><td class="num now">{{ format_value(k, p.after.get(k, "")) }}</td>
+          <td class="num delta">{{ change(k, p.before.get(k, ""), p.after.get(k, "")) }}</td></tr>
+      {% endfor %}{% endfor %}
+      </tbody>
+    </table></div>
+  </details>
+  {% endfor %}
+  {% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if plan.ok %}
+<section class="card publish">
+  <h2>Apply the new rates</h2>
+  <p>This adds the rates to each version's rate file (existing rows stay as they are), records the change in the version's <code>changes/</code> folder, and updates the expected values of the test policies whose later results change. Nothing is committed to git, so commit the files through your usual review.</p>
+  {% if apply_error %}<p class="notice bad">{{ apply_error }}</p>{% endif %}
+  <form method="post" action="/rate-changes/{{ plan.id }}/apply">
+    <div class="field"><label>Your name</label><div><input type="text" name="author" value="{{ author or '' }}" required></div></div>
+    <div class="field"><label>Why the rates are changing</label><div><textarea name="note" rows="2" required placeholder="For example: 2027 renewal rate declaration">{{ note or '' }}</textarea></div></div>
+    <div class="actions"><button class="btn primary">Apply the new rates</button></div>
+  </form>
+</section>
+{% elif apply_error %}<p class="notice bad">{{ apply_error }}</p>{% endif %}
+<form method="post" action="/rate-changes/{{ plan.id }}/discard" class="danger-zone"><button class="btn small">Discard and start over</button></form>
+{% endblock %}

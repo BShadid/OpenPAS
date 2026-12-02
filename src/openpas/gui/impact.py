@@ -68,6 +68,8 @@ class CaseImpact:
     ledger_rows_after: int = 0
     ledger_diff: list[str] = field(default_factory=list)
     ledger_rows_changed: int = 0  # entries added, removed or different
+    # Go-forward changes only: results dated before the effective date that moved.
+    changed_before_cutoff: list[str] = field(default_factory=list)
     error: str | None = None
 
     @property
@@ -166,8 +168,19 @@ def run_case(
 
 
 def compare_case(
-    path: Path, base: ProductVersion, draft: ProductVersion, market: MarketData, root: Path
+    path: Path,
+    base: ProductVersion,
+    draft: ProductVersion,
+    market: MarketData,
+    root: Path,
+    cutoff: date | None = None,
 ) -> CaseImpact:
+    """Run a case on ``base`` and on ``draft`` and compare.
+
+    With ``cutoff`` (a go-forward change's effective date), also record every
+    result dated before the cutoff that moved; a go-forward change must leave
+    them all alone.
+    """
     case = load_case(path)
     try:
         rel = str(path.relative_to(root))
@@ -208,6 +221,14 @@ def compare_case(
         removed = sum(1 for line in diff if line.startswith("-") and not line.startswith("---"))
         added = sum(1 for line in diff if line.startswith("+") and not line.startswith("+++"))
         impact.ledger_rows_changed = max(removed, added)
+    if cutoff is not None:
+        early_before = [r for r in ledger_before[1:] if r[:10] < cutoff.isoformat()]
+        early_after = [r for r in ledger_after[1:] if r[:10] < cutoff.isoformat()]
+        if early_before != early_after:
+            impact.changed_before_cutoff.append("transaction history")
+        for p in impact.points:
+            if p.as_of < cutoff.isoformat() and p.changed:
+                impact.changed_before_cutoff.append(f"results on {nice_date(p.as_of)}")
     return impact
 
 
