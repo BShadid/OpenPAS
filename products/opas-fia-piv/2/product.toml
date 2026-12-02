@@ -113,13 +113,13 @@ joint = "0.065"
 enabled = true                                      # [Requested 2026-12-02]
 module = "mva_reference_rate@1"
 reference_rate = "MADEUP_TSY10"                     # [Made up] stands in for a published rate index
-spread = "0.0025"                                   # [Made up]
-applies_to_income_excess = true                     # [Guess] excess withdrawals during income too
+spread = "0.0025"                                   # [Made up, accepted as default 2026-12-02]
+applies_to_income_excess = true                     # [Accepted default 2026-12-02] excess withdrawals during income too
 
 [minimum_value]
 # Minimum guaranteed surrender value. A full surrender never pays less.
-percent_of_premium = "0.875"                        # [Guess] common nonforfeiture basis
-accumulation_rate = "0.01"                          # [Made up] credited each anniversary
+percent_of_premium = "0.875"                        # [Accepted default 2026-12-02] common nonforfeiture basis
+accumulation_rate = "0.01"                          # [Accepted default 2026-12-02] credited each anniversary
 
 [rounding]
 money_places = 2                                    # cents

@@ -120,20 +120,22 @@ contracts issued on version 1 keep their terms.
   transaction date. MVA = amount above the free amount x factor. Rates up since
   issue make it negative; rates down make it positive. A common industry form.
 * The reference rate is the made-up `MADEUP_TSY10` series (standing in for a
-  published index such as the 10-year Treasury yield). Spread 0.25%. Made up.
+  published index such as the 10-year Treasury yield). Spread 0.25%. Made up;
+  the owner accepted these defaults on 2 December 2026.
 * **[Guess]** Months remaining counts whole months only. The MVA applies to
   excess withdrawals during income too (`applies_to_income_excess`).
-* **[Guess]** There is no cap on a positive MVA. On a partial withdrawal the
-  charge plus a negative MVA can take at most the whole withdrawal.
+* There is no cap on a positive MVA. Confirmed 2 December 2026.
+* **[Guess]** On a partial withdrawal the charge plus a negative MVA can take at
+  most the whole withdrawal.
 
 ### Minimum guaranteed surrender value (product version 2)
 
 * A full surrender never pays less than the minimum value; any shortfall is
   posted as `MINIMUM_VALUE_TOP_UP`.
-* **[Guess]** Minimum value = 87.5% of premium, credited at 1% each
-  anniversary, and reduced dollar for dollar by every withdrawal and income
-  payment. Real terms depend on state nonforfeiture law and need actuarial
-  input.
+* Minimum value = 87.5% of premium, credited at 1% each anniversary, and
+  reduced dollar for dollar by every withdrawal and income payment. Accepted
+  as the default on 2 December 2026; real terms depend on state nonforfeiture
+  law and need actuarial input.
 
 ### Income
 
