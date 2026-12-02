@@ -66,6 +66,7 @@ class ContractValues:
     segments: dict[str, Decimal]
     protected_income_value: Decimal
     surrender_charge_rate: Decimal
+    rider_charge_rate: Decimal | None
     market_value_adjustment: Decimal
     minimum_guaranteed_value: Decimal | None
     surrender_value: Decimal
@@ -180,6 +181,7 @@ class ContractRun:
             sid: Segment(sid, amounts[sid], c.issue_date, self.p.declared(sid, c.issue_date))
             for sid in s.allocation
         }
+        s.rider_charge_rate = self.p.rider.charge_rate_for_year_starting(c.issue_date)
         if self.p.mva is not None:
             s.mva_issue_rate = self.m.index_value(self.p.mva.reference_rate, c.issue_date)
         if self.p.minimum_value is not None:
@@ -241,7 +243,9 @@ class ContractRun:
 
     def charge_rider(self, day: date) -> None:
         """Take one monthly rider charge from the AV."""
-        charge = rider.monthly_charge(self.s.account_value, self.p.rider, self.r)
+        charge = rider.monthly_charge(
+            self.s.account_value, self.p.rider, self.r, self.s.rider_charge_rate
+        )
         if charge > ZERO:
             self._deduct(charge)
             self._post(day, "RIDER_CHARGE", charge)
@@ -288,6 +292,10 @@ class ContractRun:
                 s.minimum_value * (ONE + self.p.minimum_value.accumulation_rate)
             )
         self._start_contract_year(year + 1)
+        new_charge = p.rider.charge_rate_for_year_starting(day)
+        if new_charge != s.rider_charge_rate:
+            s.rider_charge_rate = new_charge
+            self._post(day, "RIDER_CHARGE_RATE_CHANGED", ZERO, note=f"annual rate {new_charge}")
         if s.status is Status.INCOME and s.income is not None:
             recalculated = rider.annual_income(s.piv, s.income.locked_rate, self.r)
             if self.p.rider.income_never_decreases:
@@ -594,6 +602,7 @@ class ContractRun:
             segments={k: seg.value for k, seg in s.segments.items()},
             protected_income_value=s.piv,
             surrender_charge_rate=rate if open_with_cash else ZERO,
+            rider_charge_rate=s.rider_charge_rate if open_with_cash else None,
             market_value_adjustment=q.market_value_adjustment if q else self.r.money(ZERO),
             minimum_guaranteed_value=s.minimum_value,
             surrender_value=q.net if q else self.r.money(ZERO),

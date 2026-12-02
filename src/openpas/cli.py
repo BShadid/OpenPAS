@@ -63,6 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         "segments",
         "protected_income_value",
         "surrender_charge_rate",
+        "rider_charge_rate",
         "market_value_adjustment",
         "minimum_guaranteed_value",
         "surrender_value",

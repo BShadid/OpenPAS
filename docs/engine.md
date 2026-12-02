@@ -96,6 +96,20 @@ Confirmed rules come from the product spec agreed on 2 December 2026.
 * AV x 0.7% / 12 on each monthiversary, from the AV only, pro rata across
   strategies. Continues during income. Confirmed.
 
+### Rider charge changes on policies in force
+
+* A product may declare new rider charges in `rates.toml` as `[[rider_charge]]`
+  rows (`effective_from`, `annual_rate`), up to the guaranteed
+  `max_charge_annual_rate` in `product.toml`. Without a maximum the charge can
+  never change. Confirmed 2 December 2026.
+* A new charge applies to each policy from its first contract anniversary on or
+  after `effective_from`, and to policies issued on or after it. The monthly
+  charges in that contract year use it, and nothing dated earlier changes. The
+  ledger shows `RIDER_CHARGE_RATE_CHANGED` on the anniversary it takes effect.
+  Confirmed timing.
+* Version 2 of the example product has a made-up maximum of 1.5%. Version 1 has
+  no maximum, so its charge is fixed.
+
 ### Withdrawals before income
 
 * AV falls dollar for dollar. PIV falls by PIV x withdrawal / AV just before

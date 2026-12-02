@@ -19,11 +19,21 @@ def initial_piv(premium: Decimal, terms: RiderTerms, r: Rounding) -> Decimal:
     return r.money(premium * (ONE + terms.piv_bonus))
 
 
-def monthly_charge(account_value: Decimal, terms: RiderTerms, r: Rounding) -> Decimal:
-    """Rider charge = AV x annual rate / 12, from the AV only."""
+def monthly_charge(
+    account_value: Decimal,
+    terms: RiderTerms,
+    r: Rounding,
+    annual_rate: Decimal | None = None,
+) -> Decimal:
+    """Rider charge = AV x annual rate / 12, from the AV only.
+
+    ``annual_rate`` is the rate in force for the contract year; it defaults to
+    the product's charge at issue.
+    """
     if account_value <= ZERO:
         return ZERO
-    return r.money(account_value * terms.charge_annual_rate / 12)
+    rate = terms.charge_annual_rate if annual_rate is None else annual_rate
+    return r.money(account_value * rate / 12)
 
 
 def piv_credit(piv: Decimal, av_credited_rate: Decimal, terms: RiderTerms, r: Rounding) -> Decimal:

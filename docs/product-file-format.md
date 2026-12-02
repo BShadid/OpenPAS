@@ -44,6 +44,7 @@ TOML floats because they cannot hold values like 0.1 exactly.
 | | `income_frequencies` | Any of `biweekly`, `monthly`, `quarterly`, `semiannual`, `annual` |
 | | `income_payments_reduce_piv` | `true`: each scheduled payment cuts the PIV in proportion |
 | | `income_never_decreases` | `true`: anniversary recalculation never lowers income |
+| | `max_charge_annual_rate` | Guaranteed maximum rider charge. Optional; without it the charge cannot change |
 | `[[rider.payout_rates]]` | `min_age`, `max_age`, `single`, `joint` | Payout percentage bands. Must cover every election age with no gaps |
 | `[mva]` (optional) | `enabled` | `true` turns the Market Value Adjustment on |
 | | `module` | `mva_reference_rate@1` |
@@ -62,6 +63,17 @@ strategy = "PTP_CAP"
 effective_from = 2023-01-01
 parameters = { cap = "0.0550" }
 ```
+
+Rider charge changes for policies in force (needs `max_charge_annual_rate` in
+`[rider]`):
+
+```toml
+[[rider_charge]]
+effective_from = 2030-01-01
+annual_rate = "0.0085"
+```
+
+A contract year starting on or after `effective_from` uses the new rate.
 
 A term uses the latest declaration whose `effective_from` is on or before the
 term's start date. Index strategies take `cap`; the fixed account takes `rate`.
