@@ -23,7 +23,7 @@
 <div class="grid">
 {% for v in views %}
   {% set s = v.section %}
-  <section class="card">
+  <section class="card{% if s.kind == 'rows' and v.fields | length > 4 %} wide{% endif %}">
     <h2>{{ s.title }}{% if s.logic %} <span class="tag logic">logic</span>{% endif %}</h2>
     {% if s.kind == "table" %}
       {% if not v.data.present %}<p class="muted">Not used in this version.</p>{% else %}
@@ -32,12 +32,12 @@
       </dl>
       {% endif %}
     {% else %}
-      <table class="list compact">
+      <div class="scroll"><table class="list compact">
         <thead><tr>{% if s.kind == "list" %}<th>Year</th>{% endif %}{% for f in v.fields %}<th>{{ f.label }}</th>{% endfor %}</tr></thead>
         <tbody>
         {% for r in v.data.rows %}<tr>{% if s.kind == "list" %}<td>{{ loop.index }}</td>{% endif %}{% for f in v.fields %}<td>{{ show(f, r[f.key]) }}</td>{% endfor %}</tr>{% endfor %}
         </tbody>
-      </table>
+      </table></div>
     {% endif %}
   </section>
 {% endfor %}

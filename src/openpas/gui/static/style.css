@@ -37,7 +37,8 @@ h3 { font-size: 1rem; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin: 14px 0; }
 details.card > summary { cursor: pointer; font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0 14px; }
-.grid .card { margin: 7px 0; }
+.grid .card { margin: 7px 0; min-width: 0; }
+.grid .card.wide { grid-column: 1 / -1; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
 dt { color: var(--muted); } dd { margin: 0; }
 table { border-collapse: collapse; width: 100%; }
@@ -48,6 +49,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .scroll { overflow-x: auto; }
 table.rows td { padding: 4px 6px; }
 table.rows input[type=text], table.rows input[type=date], table.rows select { width: 100%; min-width: 90px; }
+table.rows select { min-width: 150px; }
 td.idx { color: var(--muted); width: 3em; }
 input[type=text], input[type=date], select, textarea {
   font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
