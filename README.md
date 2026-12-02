@@ -17,6 +17,7 @@ handles today.
 | --- | --- |
 | `src/openpas/engine/` | The calculation engine: crediting, rider charges, withdrawals, income, death |
 | `src/openpas/product/` | Product version model and the TOML loader |
+| `src/openpas/gui/` | Product configuration GUI: edit a draft, validate it against the reference contracts, publish a new version ([docs](docs/product-configuration-gui.md)) |
 | `products/opas-fia-piv/1/` | The example product: single-premium FIA with a Protected Income Value rider |
 | `products/opas-fia-piv/2/` | Version 2 of it, adding a Market Value Adjustment and a minimum surrender value |
 | `market-data/` | A made-up index standing in for the S&P 500 (real data needs a licence) and a made-up reference interest rate |
@@ -71,6 +72,10 @@ openpas run tests/reference/cases/ref-001-index-only.toml --as-of 2025-01-15
 ```
 
 `openpas run` prints the contract's ledger and values on the chosen date.
+
+To change a product with forms instead of editing TOML by hand, start the
+product configuration GUI with `openpas-gui` (see
+[docs/product-configuration-gui.md](docs/product-configuration-gui.md)).
 
 Using the engine from Python:
 

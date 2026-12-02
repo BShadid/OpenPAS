@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Logic modules{% endblock %}
+{% block content %}
+<h1>Logic modules</h1>
+<p class="lead">The calculation rules a product version can choose. Each module is versioned Python code, reviewed and tested in the repository; a product file names the modules it uses. To change a rule, add a new module version in code. Products pinned to the old version keep it.</p>
+{% for kind, label in kinds.items() %}
+<section class="card">
+  <h2>{{ label }}</h2>
+  <table class="list">
+    <thead><tr><th>Module</th><th>What it does</th><th>Declared rates</th><th>Used by</th></tr></thead>
+    <tbody>
+    {% for m in modules if m.kind == kind %}
+      <tr>
+        <td><a href="/modules/{{ m.name }}"><code>{{ m.name }}</code></a></td>
+        <td>{{ m.summary }}</td>
+        <td>{{ m.declared_parameters | join(", ") or "-" }}</td>
+        <td>{{ usage.get(m.name, []) | join(", ") or "-" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}

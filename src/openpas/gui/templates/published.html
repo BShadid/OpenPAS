@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Published{% endblock %}
+{% block content %}
+<h1>Version {{ result.version }} is published</h1>
+<p class="notice ok">New contracts can now be issued on version {{ result.version }}. Existing contracts keep their versions.</p>
+<section class="card">
+  <h2>Files written</h2>
+  <ul>{% for f in files %}<li><code>{{ f }}</code></li>{% endfor %}</ul>
+  <p>Commit these files through your usual review so CI runs the reference contracts.</p>
+</section>
+<p><a class="btn primary" href="/products/{{ result.product_dir }}/{{ result.version }}">View version {{ result.version }}</a> <a class="btn" href="/">All products</a></p>
+{% endblock %}

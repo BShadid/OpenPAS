@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "macros.html" import show %}
+{% block title %}{{ info.code }} version {{ info.version }}{% endblock %}
+{% block crumbs %}<p class="crumbs"><a href="/">Products</a> / {{ info.code }} / version {{ info.version }}</p>{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>{{ info.code }} version {{ info.version }} <span class="tag lock">published, locked</span></h1>
+    <p class="lead">{{ info.name }}</p>
+  </div>
+  <form method="post" action="/products/{{ info.product_dir }}/{{ info.version }}/draft" class="row">
+    <input type="text" name="title" placeholder="What are you changing? (optional)">
+    <button class="btn primary">Start a draft from this version</button>
+  </form>
+</div>
+
+{% if info.release %}
+<p class="notice">Published {{ info.release.published_at }} by {{ info.release.published_by }}, based on version {{ info.release.based_on }}: {{ info.release.change_note }}</p>
+{% endif %}
+{% if error %}<p class="notice bad">This version does not load: {{ error }}</p>{% endif %}
+{% if drafts %}<p class="notice">Drafts from this product: {% for d in drafts %}<a href="/drafts/{{ d.id }}">{{ d.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+
+<div class="grid">
+{% for v in views %}
+  {% set s = v.section %}
+  <section class="card">
+    <h2>{{ s.title }}{% if s.logic %} <span class="tag logic">logic</span>{% endif %}</h2>
+    {% if s.kind == "table" %}
+      {% if not v.data.present %}<p class="muted">Not used in this version.</p>{% else %}
+      <dl>
+      {% for f in v.fields %}<dt>{{ f.label }}</dt><dd>{{ show(f, v.data["values"][f.key]) }}</dd>{% endfor %}
+      </dl>
+      {% endif %}
+    {% else %}
+      <table class="list compact">
+        <thead><tr>{% if s.kind == "list" %}<th>Year</th>{% endif %}{% for f in v.fields %}<th>{{ f.label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for r in v.data.rows %}<tr>{% if s.kind == "list" %}<td>{{ loop.index }}</td>{% endif %}{% for f in v.fields %}<td>{{ show(f, r[f.key]) }}</td>{% endfor %}</tr>{% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+
+<section class="card">
+  <h2>Reference contracts on this version</h2>
+  {% if cases %}<ul>{% for c in cases %}<li><code>{{ c.name }}</code></li>{% endfor %}</ul>
+  {% else %}<p class="muted">None. A draft from this version can't be validated until one exists.</p>{% endif %}
+</section>
+
+{% if report %}
+<details class="card"><summary>Validation report from publishing</summary><pre class="code">{{ report }}</pre></details>
+{% endif %}
+{% for name, text in texts.items() %}
+<details class="card"><summary>{{ name }}</summary><pre class="code">{{ text }}</pre></details>
+{% endfor %}
+{% endblock %}
